@@ -13,6 +13,7 @@ export type BackupExportRequest = {
 
 export type BackupImportRequest = {
     confirmed?: boolean;
+    mode?: 'replace' | 'merge';
 };
 
 export type BackupRenameRequest = {

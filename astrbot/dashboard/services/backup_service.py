@@ -448,9 +448,12 @@ class BackupService:
             missing="缺少 filename 参数",
         )
         confirmed = payload.get("confirmed", False)
+        mode = payload.get("mode") or "replace"
+        if mode not in ("replace", "merge"):
+            raise BackupServiceError("导入模式只能是 replace 或 merge")
         if not confirmed:
             raise BackupServiceError(
-                "请先确认导入。导入将会清空并覆盖现有数据，此操作不可撤销。"
+                "请先确认导入。覆盖导入会清空现有数据，此操作不可撤销。"
             )
 
         zip_path = os.path.join(self.backup_dir, filename)
@@ -459,14 +462,16 @@ class BackupService:
 
         task_id = str(uuid.uuid4())
         self._init_task(task_id, "import", "pending")
-        asyncio.create_task(self.background_import_task(task_id, zip_path))
+        asyncio.create_task(self.background_import_task(task_id, zip_path, mode))
 
         return {
             "task_id": task_id,
             "message": "import task created, processing in background",
         }
 
-    async def background_import_task(self, task_id: str, zip_path: str) -> None:
+    async def background_import_task(
+        self, task_id: str, zip_path: str, mode: str = "replace"
+    ) -> None:
         try:
             self._update_progress(task_id, status="processing", message="正在初始化...")
             kb_manager = getattr(self.core_lifecycle, "kb_manager", None)
@@ -477,7 +482,7 @@ class BackupService:
             )
             result = await importer.import_all(
                 zip_path=zip_path,
-                mode="replace",
+                mode=mode,
                 progress_callback=self._make_progress_callback(task_id),
             )
 

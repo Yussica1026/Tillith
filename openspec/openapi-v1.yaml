@@ -9828,6 +9828,11 @@ components:
         confirmed:
           type: boolean
           default: true
+        mode:
+          type: string
+          enum: [replace, merge]
+          default: replace
+          description: replace clears existing data first; merge keeps it and only adds what is missing.
       additionalProperties: false
 
     UpdateRequest:

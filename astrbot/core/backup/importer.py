@@ -16,7 +16,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import delete
+from sqlalchemy import Integer, delete
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from astrbot.core import logger
 from astrbot.core.config.default import VERSION
@@ -35,6 +36,13 @@ from .constants import (
     MAIN_DB_MODELS,
     get_backup_directories,
 )
+from .tillith_tables import ARCHIVE_PATH as TILLITH_ARCHIVE_PATH
+from .tillith_tables import import_tables as import_tillith_tables
+
+IMPORT_MODES = ("replace", "merge")
+# Merging never restores scratch files or swaps the running instance's own config.
+MERGE_SKIPPED_DIRECTORIES = {"temp"}
+MERGED_CONFIG_LISTS = ("provider_sources", "provider", "platform")
 
 if TYPE_CHECKING:
     from astrbot.core.knowledge_base.kb_mgr import KnowledgeBaseManager
@@ -334,14 +342,16 @@ class AstrBotImporter:
         backup_major = _get_major_version(backup_version)
         current_major = _get_major_version(VERSION)
 
-        # 比较主版本
-        if VersionComparator.compare_version(backup_major, current_major) != 0:
+        # 同一大版本里，旧版本的备份可以导入（启动时会按新版本迁移）；更新版本的备份不行
+        if backup_major.split(".")[0] != current_major.split(".")[0] or (
+            VersionComparator.compare_version(backup_major, current_major) > 0
+        ):
             return {
                 "status": "major_diff",
                 "can_import": False,
                 "message": (
                     f"主版本不兼容: 备份版本 {backup_version}, 当前版本 {VERSION}。"
-                    f"跨主版本导入可能导致数据损坏，请使用相同主版本的 AstrBot。"
+                    f"只能导入同一大版本中不比当前更新的备份。"
                 ),
             }
 
@@ -365,14 +375,14 @@ class AstrBotImporter:
     async def import_all(
         self,
         zip_path: str,
-        mode: str = "replace",  # "replace" 清空后导入
+        mode: str = "replace",  # "replace" 清空后导入；"merge" 保留现有数据只添加
         progress_callback: Any | None = None,
     ) -> ImportResult:
         """从 ZIP 文件导入所有数据
 
         Args:
             zip_path: ZIP 备份文件路径
-            mode: 导入模式，目前仅支持 "replace"（清空后导入）
+            mode: "replace" 清空后导入；"merge" 保留现有数据，只添加备份里没有冲突的内容
             progress_callback: 进度回调函数，接收参数 (stage, current, total, message)
 
         Returns:
@@ -380,6 +390,9 @@ class AstrBotImporter:
         """
         result = ImportResult()
 
+        if mode not in IMPORT_MODES:
+            result.add_error(f"不支持的导入模式: {mode}")
+            return result
         if not os.path.exists(zip_path):
             result.add_error(f"备份文件不存在: {zip_path}")
             return result
@@ -423,8 +436,18 @@ class AstrBotImporter:
                     if mode == "replace":
                         await self._clear_main_db()
 
-                    imported = await self._import_main_database(main_data)
+                    imported = await self._import_main_database(main_data, mode)
                     result.imported_tables.update(imported)
+                    if TILLITH_ARCHIVE_PATH in zf.namelist():
+                        try:
+                            tillith_data = json.loads(zf.read(TILLITH_ARCHIVE_PATH))
+                            result.imported_tables.update(
+                                await import_tillith_tables(
+                                    self.main_db, tillith_data, mode
+                                )
+                            )
+                        except Exception as e:
+                            result.add_warning(f"导入 Tillith 数据表失败: {e}")
                 except DatabaseClearError as e:
                     result.add_error(f"清空主数据库失败: {e}")
                     return result
@@ -447,7 +470,9 @@ class AstrBotImporter:
                         if mode == "replace":
                             await self._clear_kb_data()
 
-                        await self._import_knowledge_bases(zf, kb_meta_data, result)
+                        await self._import_knowledge_bases(
+                            zf, kb_meta_data, result, mode
+                        )
                     except Exception as e:
                         result.add_warning(f"导入知识库失败: {e}")
 
@@ -458,7 +483,14 @@ class AstrBotImporter:
                 if progress_callback:
                     await progress_callback("config", 0, 100, "正在导入配置文件...")
 
-                if "config/cmd_config.json" in zf.namelist():
+                if mode == "merge" and "config/cmd_config.json" in zf.namelist():
+                    try:
+                        result.imported_files["config"] = self._merge_config(
+                            json.loads(zf.read("config/cmd_config.json"))
+                        )
+                    except Exception as e:
+                        result.add_warning(f"合并配置文件失败: {e}")
+                elif "config/cmd_config.json" in zf.namelist():
                     try:
                         config_content = zf.read("config/cmd_config.json")
                         # 备份现有配置
@@ -483,7 +515,18 @@ class AstrBotImporter:
                                 mcp_config_path,
                                 mcp_config_path.with_suffix(".json.bak"),
                             )
-                        mcp_config_path.write_bytes(zf.read("config/mcp_server.json"))
+                        incoming = zf.read("config/mcp_server.json")
+                        if mode == "merge" and mcp_config_path.exists():
+                            current = json.loads(mcp_config_path.read_text("utf-8"))
+                            servers = current.setdefault("mcpServers", {})
+                            for name, server in (
+                                json.loads(incoming).get("mcpServers") or {}
+                            ).items():
+                                servers.setdefault(name, server)
+                            incoming = json.dumps(
+                                current, ensure_ascii=False, indent=2
+                            ).encode()
+                        mcp_config_path.write_bytes(incoming)
                         result.imported_files["mcp_config"] = 1
                     except Exception as e:
                         result.add_warning(f"Failed to restore MCP configuration: {e}")
@@ -509,7 +552,7 @@ class AstrBotImporter:
                         "directories", 0, 100, "正在导入插件和数据目录..."
                     )
 
-                dir_stats = await self._import_directories(zf, manifest, result)
+                dir_stats = await self._import_directories(zf, manifest, result, mode)
                 result.imported_directories = dir_stats
 
                 if progress_callback:
@@ -588,8 +631,58 @@ class AstrBotImporter:
 
         self.kb_manager.kb_insts.clear()
 
+    def _merge_values(self, model_class: type, row: dict) -> dict:
+        """Columns this version knows; a numeric surrogate key is left to the database."""
+        table = model_class.__table__
+        # Build through the model so columns missing from older backups get defaults.
+        record = model_class(**{k: v for k, v in row.items() if k in table.columns})
+        values = {c.name: getattr(record, c.name) for c in table.columns}
+        keys = list(table.primary_key.columns)
+        if len(keys) == 1 and isinstance(keys[0].type, Integer):
+            values.pop(keys[0].name, None)
+        return values
+
+    async def _merge_rows(self, session, model_class: type, rows: list[dict]) -> int:
+        """Insert rows, skipping any that collide with existing unique keys."""
+        count = 0
+        for row in rows:
+            try:
+                row = self._convert_datetime_fields(row, model_class)
+                values = self._merge_values(model_class, row)
+                if not values:
+                    continue
+                inserted = await session.execute(
+                    sqlite_insert(model_class.__table__)
+                    .values(**values)
+                    .on_conflict_do_nothing()
+                )
+                count += max(inserted.rowcount or 0, 0)
+            except Exception as e:
+                logger.warning(f"合并记录到 {model_class.__name__} 失败: {e}")
+        return count
+
+    def _merge_config(self, incoming: dict) -> int:
+        """Keep this instance's config and add providers/platforms it does not have."""
+        with open(self.config_path, encoding="utf-8-sig") as f:
+            current = json.load(f)
+        added = 0
+        for key in MERGED_CONFIG_LISTS:
+            existing = current.setdefault(key, [])
+            ids = {item.get("id") for item in existing if isinstance(item, dict)}
+            for item in incoming.get(key) or []:
+                if isinstance(item, dict) and item.get("id") not in ids:
+                    existing.append(item)
+                    ids.add(item.get("id"))
+                    added += 1
+        shutil.copy2(self.config_path, f"{self.config_path}.bak")
+        with open(f"{self.config_path}.imported.json", "w", encoding="utf-8") as f:
+            json.dump(incoming, f, ensure_ascii=False, indent=2)
+        with open(self.config_path, "w", encoding="utf-8") as f:
+            json.dump(current, f, ensure_ascii=False, indent=2)
+        return added
+
     async def _import_main_database(
-        self, data: dict[str, list[dict]]
+        self, data: dict[str, list[dict]], mode: str = "replace"
     ) -> dict[str, int]:
         """导入主数据库数据"""
         imported: dict[str, int] = {}
@@ -602,6 +695,11 @@ class AstrBotImporter:
                         logger.warning(f"未知的表: {table_name}")
                         continue
                     normalized_rows = self._preprocess_main_table_rows(table_name, rows)
+                    if mode == "merge":
+                        imported[table_name] = await self._merge_rows(
+                            session, model_class, normalized_rows
+                        )
+                        continue
 
                     count = 0
                     for row in normalized_rows:
@@ -736,10 +834,18 @@ class AstrBotImporter:
         zf: zipfile.ZipFile,
         kb_meta_data: dict[str, list[dict]],
         result: ImportResult,
+        mode: str = "replace",
     ) -> None:
         """导入知识库数据"""
         if not self.kb_manager:
             return
+        if mode == "merge":
+            # A knowledge base that already exists here is left untouched.
+            existing = set(self.kb_manager.kb_insts)
+            kb_meta_data = {
+                table_name: [row for row in rows if row.get("kb_id") not in existing]
+                for table_name, rows in kb_meta_data.items()
+            }
 
         # 1. 导入知识库元数据
         async with self.kb_manager.kb_db.get_db() as session:
@@ -747,6 +853,11 @@ class AstrBotImporter:
                 for table_name, rows in kb_meta_data.items():
                     model_class = KB_METADATA_MODELS.get(table_name)
                     if not model_class:
+                        continue
+                    if mode == "merge":
+                        result.imported_tables[
+                            f"kb_{table_name}"
+                        ] = await self._merge_rows(session, model_class, rows)
                         continue
 
                     count = 0
@@ -885,8 +996,11 @@ class AstrBotImporter:
         zf: zipfile.ZipFile,
         manifest: dict,
         result: ImportResult,
+        mode: str = "replace",
     ) -> dict[str, int]:
         """导入插件和其他数据目录
+
+        合并模式下不移走现有目录，只补上现有目录里没有的文件。
 
         Args:
             zf: ZIP 文件对象
@@ -911,6 +1025,8 @@ class AstrBotImporter:
             if dir_name not in backup_directories:
                 result.add_warning(f"未知的目录类型: {dir_name}")
                 continue
+            if mode == "merge" and dir_name in MERGE_SKIPPED_DIRECTORIES:
+                continue
 
             target_dir = Path(backup_directories[dir_name])
             archive_prefix = f"directories/{dir_name}/"
@@ -929,7 +1045,7 @@ class AstrBotImporter:
                     continue
 
                 # 备份现有目录（如果存在）
-                if target_dir.exists():
+                if mode == "replace" and target_dir.exists():
                     backup_path = Path(f"{target_dir}.bak")
                     if backup_path.exists():
                         shutil.rmtree(backup_path)
@@ -957,6 +1073,8 @@ class AstrBotImporter:
                             ensure_dir(target_path)
                             continue
 
+                        if mode == "merge" and target_path.exists():
+                            continue
                         target_path.parent.mkdir(parents=True, exist_ok=True)
 
                         with zf.open(name) as src, open(target_path, "wb") as dst:

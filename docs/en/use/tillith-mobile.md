@@ -133,3 +133,20 @@ location / {
 Keep the production TLS configuration. A keepalive does not resume a terminated generation or override a load balancer's maximum connection lifetime. Verification behind the actual reverse proxy remains necessary.
 
 The cloud release APK has passed fixed-certificate verification, 13 Android tests, and emulator installation and launch checks. The ARM64 embedded package has completed Python dependency installation, packaging, signing, and bundled-backend source verification; starting its core on a phone still needs verification. The x86_64 embedded package has not completed native-dependency validation. A successful embedded-core startup on desktop does not establish that it runs on a phone.
+
+## Names, avatars and prompts
+
+Set both sides' names and avatars under More → Names and avatars. They stay on the device and are never sent to the model; empty values show nothing. Each persona can carry its own avatar, and chats bound to a persona show that persona's name and avatar. The core no longer adds built-in prompts: there is no safety-mode prompt and no default persona when none is chosen.
+
+## Memory recall
+
+Pick an embedding provider under Edit persona → Memory recall to recall memories by meaning, blended with fuzzy wording. Without one, recall uses wording only. Add embedding providers (OpenAI-compatible, Ollama and others) in the admin panel's model providers. Vectors are cached per memory text and recomputed after edits; if the embedding provider fails, recall falls back to wording and the chat continues.
+
+## Backups and importing AstrBot data
+
+Backups include Tillith's own worldbooks, memories, life records and favorites. When importing under Settings → Backup in the admin panel, choose:
+
+- Merge: keep existing data and add only the chats, personas, plugins, providers and platforms that are missing. Use this to bring in data from another AstrBot.
+- Replace: clear everything first, for a full restore.
+
+Backups from an older release of the same major version can be imported, for example 4.23 into 4.29. Restart once after importing plugins to confirm their dependencies install.

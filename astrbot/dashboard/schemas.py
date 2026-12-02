@@ -82,6 +82,7 @@ class ChatUploadSessionRequest(OpenModel):
 
 class BackupImportRequest(OpenModel):
     confirmed: bool | None = None
+    mode: Literal["replace", "merge"] | None = None
 
 
 class BackupRenameRequest(OpenModel):

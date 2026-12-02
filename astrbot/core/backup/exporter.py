@@ -29,6 +29,8 @@ from .constants import (
     MAIN_DB_MODELS,
     get_backup_directories,
 )
+from .tillith_tables import ARCHIVE_PATH as TILLITH_ARCHIVE_PATH
+from .tillith_tables import export_tables
 
 if TYPE_CHECKING:
     from astrbot.core.knowledge_base.kb_mgr import KnowledgeBaseManager
@@ -102,6 +104,16 @@ class AstrBotExporter:
                 )
                 zf.writestr("databases/main_db.json", main_db_json)
                 self._add_checksum("databases/main_db.json", main_db_json)
+                try:
+                    tillith_data = await export_tables(self.main_db)
+                except Exception as e:
+                    logger.warning(f"导出 Tillith 数据表失败: {e}")
+                    tillith_data = {}
+                tillith_json = json.dumps(
+                    tillith_data, ensure_ascii=False, indent=2, default=str
+                )
+                zf.writestr(TILLITH_ARCHIVE_PATH, tillith_json)
+                self._add_checksum(TILLITH_ARCHIVE_PATH, tillith_json)
                 if progress_callback:
                     await progress_callback("main_db", 100, 100, "主数据库导出完成")
 
