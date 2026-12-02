@@ -11,13 +11,16 @@ from astrbot.api.provider import ProviderRequest
 from astrbot.core.agent.tool import FunctionTool
 from astrbot.dashboard.responses import ApiError
 from astrbot.dashboard.services.tillith_life import (
+    READ_TOOL,
+    WRITE_TOOL,
     Category,
     EntryWrite,
     get_life_service,
+    rename_persona_tools,
 )
 
-READ = "tillith_life_read"
-WRITE = "tillith_life_write"
+READ = READ_TOOL
+WRITE = WRITE_TOOL
 
 
 class LifeTool(FunctionTool):
@@ -96,6 +99,9 @@ class Main(star.Star):
                 },
             ),
         )
+
+    async def initialize(self):
+        await rename_persona_tools(self.context.persona_manager)
 
     @filter.on_llm_request()
     async def filter_life_tools(self, event: AstrMessageEvent, req: ProviderRequest):

@@ -105,6 +105,28 @@ fields = (
 )
 
 
+READ_TOOL = "life_read"
+WRITE_TOOL = "life_write"
+# Earlier builds put the product name in tool names the model reads.
+RENAMED_TOOLS = {
+    "tillith_life_read": READ_TOOL,
+    "tillith_life_write": WRITE_TOOL,
+    "tillith_memory_search": "memory_search",
+    "tillith_memory_create": "memory_create",
+    "tillith_memory_update": "memory_update",
+}
+
+
+async def rename_persona_tools(persona_manager):
+    """Carry persona tool selections over to the renamed tools."""
+    for persona in await persona_manager.get_all_personas():
+        tools = persona.tools
+        if not tools or not any(name in RENAMED_TOOLS for name in tools):
+            continue
+        renamed = list(dict.fromkeys(RENAMED_TOOLS.get(name, name) for name in tools))
+        await persona_manager.update_persona(persona.persona_id, tools=renamed)
+
+
 def get_life_service(db):
     """Share schema initialization between the API and the registered tools."""
     if not hasattr(db, "_tillith_life_service"):
@@ -175,7 +197,7 @@ class LifeService:
             yield conn, persona.id
 
     async def list_entries(self, owner, persona_id, *, session_id=None, category=None):
-        tool = "tillith_life_read" if session_id is not None else None
+        tool = READ_TOOL if session_id is not None else None
         async with self.records(
             owner, persona_id, session_id=session_id, tool=tool
         ) as (conn, key):
@@ -204,7 +226,7 @@ class LifeService:
             return [dict(row) for row in (await conn.execute(query)).mappings()]
 
     async def create(self, owner, persona_id, value: EntryWrite, *, session_id=None):
-        tool = "tillith_life_write" if session_id is not None else None
+        tool = WRITE_TOOL if session_id is not None else None
         if value.category == "diary" and not value.ai_visible:
             raise ApiError("Private diaries must be kept on the device")
         async with self.records(

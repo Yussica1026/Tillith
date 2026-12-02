@@ -190,3 +190,26 @@ async def test_records_do_not_reappear_after_persona_recreation(fixture):
     await db.delete_persona("b")
     await db.insert_persona("b", "Replacement")
     assert await service.list_entries(owner, "b") == []
+
+
+async def test_persona_tool_selections_follow_renamed_tools(fixture):
+    from astrbot.core.persona_mgr import PersonaManager
+    from astrbot.dashboard.services.tillith_life import rename_persona_tools
+
+    db, _, _ = fixture
+    await db.insert_persona(
+        "old",
+        "Synthetic old",
+        tools=["tillith_life_read", "tillith_memory_search", "web_search", READ],
+    )
+    manager = PersonaManager.__new__(PersonaManager)
+    manager.db = db
+    manager.personas = await db.get_personas()
+    manager.get_v3_persona_data = lambda: None
+    await rename_persona_tools(manager)
+    assert (await db.get_persona_by_id("old")).tools == [
+        READ,
+        "memory_search",
+        "web_search",
+    ]
+    assert (await db.get_persona_by_id("b")).tools is None

@@ -155,7 +155,7 @@ function LifeEntries({ scope, persona, tab }: { scope: string; persona: PersonaO
   }
 
   return <section aria-label={tabs[tab]}>
-    <details className="life-access"><summary>人格怎样读写生活簿？</summary><p>在「更多 → 人格、世界书与记忆 → 编辑人格 → 工具与 MCP」勾选 <code>tillith_life_read</code> 允许读取、<code>tillith_life_write</code> 允许写入。读取还需要每条记录单独授权，本机日记仅供自己阅读。</p></details>
+    <details className="life-access"><summary>人格怎样读写生活簿？</summary><p>在「更多 → 人格、世界书与记忆 → 编辑人格 → 工具与 MCP」勾选 <code>life_read</code> 允许读取、<code>life_write</code> 允许写入。读取还需要每条记录单独授权，本机日记仅供自己阅读。</p></details>
     <div className="context-toolbar"><button type="button" className="primary-button" disabled={busy || (tab === 'diary' ? !remote && !local : !remote)} onClick={() => compose()}><Icon name="plus" size={17} />{action}</button>
       <button type="button" className="text-button" disabled={loading || busy} onClick={() => setRevision(count => count + 1)}>刷新</button></div>
     {tab !== 'board' && <label className="dialog-field">{tab === 'diary' ? '作者' : '记录类型'}<select value={filter} onChange={event => setFilter(event.target.value)}>

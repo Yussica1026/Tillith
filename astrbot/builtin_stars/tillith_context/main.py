@@ -12,7 +12,7 @@ from astrbot.core.platform.sources.webchat.webchat_queue_mgr import webchat_queu
 from astrbot.dashboard.responses import ApiError
 from astrbot.dashboard.services.tillith_context import get_context_service
 
-TOOLS = ("tillith_memory_search", "tillith_memory_create", "tillith_memory_update")
+TOOLS = ("memory_search", "memory_create", "memory_update")
 
 
 class Main(star.Star):
@@ -28,7 +28,7 @@ class Main(star.Star):
             "webchat!"
         ):
             raise ApiError(
-                "Tillith context is only available in owned webchat sessions"
+                "Personal context is only available in owned webchat sessions"
             )
         owner = event.get_sender_id()
         session_id = event.session_id.rsplit("!", 1)[-1]
@@ -63,7 +63,7 @@ class Main(star.Star):
             },
         )
 
-    @filter.llm_tool(name="tillith_memory_search")
+    @filter.llm_tool(name="memory_search")
     async def memory_search(self, event: AstrMessageEvent, query: str):
         """Search enabled memories for this session's persona.
 
@@ -80,7 +80,7 @@ class Main(star.Star):
             [row for row in rows if not row["invalidated"]][:10], ensure_ascii=False
         )
 
-    @filter.llm_tool(name="tillith_memory_create")
+    @filter.llm_tool(name="memory_create")
     async def memory_create(self, event: AstrMessageEvent, text: str):
         """Save a memory only when the user enabled memory tools for this persona.
 
@@ -119,7 +119,7 @@ class Main(star.Star):
             ensure_ascii=False,
         )
 
-    @filter.llm_tool(name="tillith_memory_update")
+    @filter.llm_tool(name="memory_update")
     async def memory_update(self, event: AstrMessageEvent, memory_id: str, text: str):
         """Update an existing memory in this session's enabled persona scope.
 
