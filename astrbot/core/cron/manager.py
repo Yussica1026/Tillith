@@ -532,9 +532,6 @@ class CronJobManager:
                 cron_event.role = "admin"
 
             provider_settings = cfg.get("provider_settings", {}) or {}
-            persona_config = (
-                cfg.get("agent_runner", {}).get("config", {}).get("persona", {})
-            )
             tool_call_timeout = (
                 cfg.get("agent_runner", {})
                 .get("config", {})
@@ -558,10 +555,6 @@ class CronJobManager:
                 .get("fallback_provider_ids", []),
                 **resolve_context_compression_config(
                     cfg.get("agent_runner", {}).get("config", {}).get("compression", {})
-                ),
-                llm_safety_mode=persona_config.get("safety_mode", True),
-                safety_mode_strategy=persona_config.get(
-                    "safety_mode_strategy", "system_prompt"
                 ),
                 streaming_response=False,
                 computer_use_runtime=provider_settings.get(

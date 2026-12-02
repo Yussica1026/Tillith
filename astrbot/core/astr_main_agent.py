@@ -22,11 +22,8 @@ from astrbot.core.astr_agent_run_util import AgentRunner
 from astrbot.core.astr_agent_tool_exec import FunctionToolExecutor
 from astrbot.core.astr_main_agent_resources import (
     CHATUI_INLINE_GENUI_SYSTEM_PROMPT,
-    CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT,
     LIVE_MODE_SYSTEM_PROMPT,
-    LLM_SAFETY_MODE_SYSTEM_PROMPT,
     SANDBOX_MODE_PROMPT,
-    TOOL_CALL_PROMPT,
     TOOL_CALL_PROMPT_SKILLS_LIKE_MODE,
 )
 from astrbot.core.computer.booters.local import resolve_windows_shell
@@ -227,10 +224,6 @@ class MainAgentBuildConfig:
     """The number of oldest turns to remove when context length limit is reached."""
     fallback_max_context_tokens: int = 128000
     """Fallback max context tokens. When max_context_tokens is 0 and the model is not in LLM_METADATAS, use this value."""
-    llm_safety_mode: bool = True
-    """This will inject healthy and safe system prompt into the main agent,
-    to prevent LLM output harmful information"""
-    safety_mode_strategy: str = "system_prompt"
     computer_use_runtime: str = "none"
     """The runtime for agent computer use: none, local, or sandbox."""
     sandbox_cfg: dict = field(default_factory=dict)
@@ -586,7 +579,7 @@ async def _ensure_persona_and_skills(
         persona_id,
         persona,
         _,
-        use_webchat_special_default,
+        _,
     ) = await plugin_context.persona_manager.resolve_selected_persona(
         umo=event.unified_msg_origin,
         conversation_persona_id=req.conversation.persona_id,
@@ -607,11 +600,6 @@ async def _ensure_persona_and_skills(
             req.system_prompt += f"\n# Persona Instructions\n\n{prompt}\n"
         if begin_dialogs := copy.deepcopy(persona.get("_begin_dialogs_processed")):
             req.contexts[:0] = begin_dialogs
-    elif (
-        use_webchat_special_default
-        and event.get_extra("enable_default_system_prompt") is not False
-    ):
-        req.system_prompt += CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT
 
     # Inject skills prompt
     runtime = cfg.get("computer_use_runtime", "none")
@@ -1153,15 +1141,6 @@ async def _handle_webchat(
             display_name=title,
         )
 
-
-def _apply_llm_safety_mode(config: MainAgentBuildConfig, req: ProviderRequest) -> None:
-    if config.safety_mode_strategy == "system_prompt":
-        req.system_prompt = f"{LLM_SAFETY_MODE_SYSTEM_PROMPT}\n\n{req.system_prompt}"
-    else:
-        logger.warning(
-            "Unsupported llm_safety_mode strategy: %s.",
-            config.safety_mode_strategy,
-        )
 
 
 def _apply_sandbox_tools(
@@ -1876,9 +1855,6 @@ async def build_main_agent(
     _plugin_tool_fix(event, req)
     await _apply_web_search_tools(event, req, plugin_context)
 
-    if config.llm_safety_mode:
-        _apply_llm_safety_mode(config, req)
-
     if config.computer_use_runtime == "sandbox":
         _apply_sandbox_tools(config, req, req.session_id)
     elif config.computer_use_runtime == "local":
@@ -1957,10 +1933,9 @@ async def build_main_agent(
         asyncio.create_task(_handle_webchat(event, req, provider))
 
     if req.func_tool and req.func_tool.tools:
+        # Only the two-stage schema needs explaining; full schemas speak for themselves.
         tool_prompt = (
-            TOOL_CALL_PROMPT
-            if config.tool_schema_mode == "full"
-            else TOOL_CALL_PROMPT_SKILLS_LIKE_MODE
+            "" if config.tool_schema_mode == "full" else TOOL_CALL_PROMPT_SKILLS_LIKE_MODE
         )
 
         if config.computer_use_runtime == "local":
@@ -1978,7 +1953,8 @@ async def build_main_agent(
                 "tools.\n"
             )
 
-        req.system_prompt += f"\n{tool_prompt}\n"
+        if tool_prompt.strip():
+            req.system_prompt += f"\n{tool_prompt.strip()}\n"
 
     action_type = event.get_extra("action_type")
     if action_type == "live":

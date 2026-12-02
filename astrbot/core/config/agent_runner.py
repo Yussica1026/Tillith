@@ -15,8 +15,6 @@ AGENT_RUNNER_CONFIG_DEFAULTS: dict[str, dict[str, Any]] = {
         },
         "persona": {
             "persona_id": "default",
-            "safety_mode": True,
-            "safety_mode_strategy": "system_prompt",
         },
         "compression": {
             "max_turns": -1,
