@@ -7,6 +7,7 @@ from sqlalchemy import select
 from astrbot.api import star
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.provider import ProviderRequest
+from astrbot.core.provider.provider import EmbeddingProvider
 from astrbot.core.db.po import PlatformMessageHistory
 from astrbot.core.platform.sources.webchat.webchat_queue_mgr import webchat_queue_mgr
 from astrbot.dashboard.responses import ApiError
@@ -35,6 +36,18 @@ class Main(star.Star):
         binding = await self.service.context(owner, session_id)
         return owner, session_id, binding
 
+    async def embedder(self, owner, persona_id):
+        """The embedding provider the owner chose for this persona's memory recall."""
+        if not persona_id:
+            return None
+        try:
+            preferences = await self.service.persona_preferences(owner, persona_id)
+        except ApiError:
+            return None
+        provider_id = preferences.get("memory_embedding_provider_id")
+        provider = self.context.get_provider_by_id(provider_id) if provider_id else None
+        return provider if isinstance(provider, EmbeddingProvider) else None
+
     @filter.on_llm_request()
     async def inject_context(self, event: AstrMessageEvent, req: ProviderRequest):
         """Decorate the actual request and publish the exact per-checkpoint sources."""
@@ -51,7 +64,14 @@ class Main(star.Star):
             return
         run_id = str(event.message_obj.message_id)
         evidence = await self.service.inject(
-            owner, session_id, run_id, checkpoint_id, req
+            owner,
+            session_id,
+            run_id,
+            checkpoint_id,
+            req,
+            await self.embedder(owner, binding["persona_id"])
+            if binding["memory_enabled"]
+            else None,
         )
         await webchat_queue_mgr.put_back_queue(
             run_id,
@@ -65,20 +85,22 @@ class Main(star.Star):
 
     @filter.llm_tool(name="memory_search")
     async def memory_search(self, event: AstrMessageEvent, query: str):
-        """Search enabled memories for this session's persona.
+        """Search enabled memories for this session's persona by meaning and wording.
 
         Args:
-            query(string): Text to find in this persona's memories.
+            query(string): What to look for in this persona's memories.
         """
         owner, session_id, binding = await self.identity(event)
         if not binding["memory_tools_enabled"] or not binding["persona_id"]:
             return "Memory tools are not enabled for this persona session"
-        rows = await self.service.list_memories(
-            owner, binding["persona_id"], query[:200]
+        rows = await self.service.recall(
+            owner,
+            binding["persona_id"],
+            query[:500],
+            await self.embedder(owner, binding["persona_id"]),
+            limit=10,
         )
-        return json.dumps(
-            [row for row in rows if not row["invalidated"]][:10], ensure_ascii=False
-        )
+        return json.dumps(rows, ensure_ascii=False)
 
     @filter.llm_tool(name="memory_create")
     async def memory_create(self, event: AstrMessageEvent, text: str):

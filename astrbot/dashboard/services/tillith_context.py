@@ -1,7 +1,9 @@
 """Owned persona bindings, worldbooks and manual memories for Tillith chat."""
 
 import asyncio
+import hashlib
 import json
+import math
 import re
 from contextlib import asynccontextmanager
 from copy import deepcopy
@@ -68,6 +70,15 @@ memories = Table(
     Column("source_message_id", Integer),
     Column("payload", JSON, nullable=False),
 )
+# Vectors are cached per memory text and embedding provider, never sent to clients.
+memory_vectors = Table(
+    "tillith_memory_vectors",
+    metadata,
+    Column("memory_id", String, primary_key=True),
+    Column("provider_id", String, nullable=False),
+    Column("text_hash", String, nullable=False),
+    Column("vector", JSON, nullable=False),
+)
 sources = Table(
     "tillith_context_sources",
     metadata,
@@ -84,6 +95,37 @@ def get_context_service(db):
     if not hasattr(db, "_tillith_context_service"):
         db._tillith_context_service = TillithContextService(db)
     return db._tillith_context_service
+
+
+RECALL_LIMIT = 5
+EMBED_TIMEOUT = 15
+
+
+def _normalized(text):
+    return re.sub(r"[\W_]+", "", (text or "").casefold())
+
+
+def fuzzy_score(query, text):
+    """Character-bigram overlap, so near wordings and Chinese phrases still match."""
+    a, b = _normalized(query), _normalized(text)
+    if not a or not b:
+        return 0.0
+    if a in b:
+        return 1.0
+    grams_a = {a[i : i + 2] for i in range(len(a) - 1)} or {a}
+    grams_b = {b[i : i + 2] for i in range(len(b) - 1)} or {b}
+    shared = len(grams_a & grams_b)
+    # A short memory wholly inside a long message is still a strong match.
+    return max(
+        2 * shared / (len(grams_a) + len(grams_b)),
+        0.8 * shared / min(len(grams_a), len(grams_b)),
+    )
+
+
+def cosine(a, b):
+    dot = sum(x * y for x, y in zip(a, b))
+    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))
+    return dot / norm if norm else 0.0
 
 
 def validate_keyword_pattern(pattern):
@@ -156,6 +198,7 @@ class TillithContextService:
                 "display_name": "",
                 "default_config_id": None,
                 "default_provider_id": None,
+                "memory_embedding_provider_id": None,
                 **(row or {}),
                 **(patch or {}),
             }
@@ -454,6 +497,95 @@ class TillithContextService:
             result, key=lambda row: (not row["starred"], row["created_at"], row["id"])
         )
 
+    async def recall(self, owner, persona_id, query, embedder=None, limit=RECALL_LIMIT):
+        """Rank live memories by meaning (when an embedder is set) and fuzzy wording.
+
+        Args:
+            owner: Authenticated owner of the memories.
+            persona_id: Persona whose memories are searched.
+            query: Text to match, normally the user's latest message.
+            embedder: Optional embedding provider chosen for this persona.
+            limit: Maximum number of memories returned.
+
+        Returns:
+            Matching memories with a ``score`` field, best first. Embedding
+            failures fall back to fuzzy matching instead of failing the chat.
+        """
+        candidates = [
+            item
+            for item in await self.list_memories(owner, persona_id)
+            if not item["invalidated"]
+        ]
+        if not candidates or not (query or "").strip():
+            return []
+        scores = {item["id"]: fuzzy_score(query, item["text"]) for item in candidates}
+        semantic = {}
+        if embedder is not None:
+            try:
+                semantic = await asyncio.wait_for(
+                    self._semantic_scores(embedder, query, candidates), EMBED_TIMEOUT
+                )
+            except Exception:  # noqa: BLE001
+                semantic = {}
+        ranked = []
+        for item in candidates:
+            fuzzy = scores[item["id"]]
+            if item["id"] in semantic:
+                score = 0.75 * semantic[item["id"]] + 0.25 * fuzzy
+                matched = semantic[item["id"]] >= 0.45 or fuzzy >= 0.5
+            else:
+                score = fuzzy
+                matched = fuzzy >= 0.3
+            if matched:
+                ranked.append({**item, "score": round(score, 4)})
+        ranked.sort(key=lambda item: (-item["score"], not item["starred"], item["id"]))
+        return ranked[:limit]
+
+    async def _semantic_scores(self, embedder, query, candidates):
+        provider_id = embedder.provider_config.get("id") or ""
+        hashes = {
+            item["id"]: hashlib.sha256(item["text"].encode()).hexdigest()
+            for item in candidates
+        }
+        async with self.db.engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    select(memory_vectors).where(
+                        memory_vectors.c.memory_id.in_(list(hashes))
+                    )
+                )
+            ).mappings()
+            cached = {
+                row["memory_id"]: row["vector"]
+                for row in rows
+                if row["provider_id"] == provider_id
+                and row["text_hash"] == hashes[row["memory_id"]]
+            }
+        missing = [item for item in candidates if item["id"] not in cached]
+        if missing:
+            vectors = await embedder.get_embeddings([item["text"] for item in missing])
+            async with self.db.engine.begin() as conn:
+                for item, vector in zip(missing, vectors):
+                    cached[item["id"]] = vector
+                    values = {
+                        "provider_id": provider_id,
+                        "text_hash": hashes[item["id"]],
+                        "vector": vector,
+                    }
+                    await conn.execute(
+                        sqlite_insert(memory_vectors)
+                        .values(memory_id=item["id"], **values)
+                        .on_conflict_do_update(
+                            index_elements=[memory_vectors.c.memory_id], set_=values
+                        )
+                    )
+        target = await embedder.get_embedding(query)
+        return {
+            memory_id: cosine(target, vector)
+            for memory_id, vector in cached.items()
+            if len(vector) == len(target)
+        }
+
     async def save_memory(self, owner, patch, memory_id=None):
         """Create or edit an owned memory, validating any linked source message."""
         await self.ensure_schema()
@@ -626,8 +758,8 @@ class TillithContextService:
                 .all()
             )
 
-    async def inject(self, owner, session_id, run_id, checkpoint_id, req):
-        """Apply activated entries and keyword memories to the real provider request.
+    async def inject(self, owner, session_id, run_id, checkpoint_id, req, embedder=None):
+        """Apply activated entries and recalled memories to the real provider request.
 
         Args:
             owner: Authenticated sender verified against the webchat session.
@@ -635,6 +767,7 @@ class TillithContextService:
             run_id: Current core generation identifier.
             checkpoint_id: Current model-history checkpoint identifier.
             req: Mutable core ProviderRequest at the existing request hook.
+            embedder: Embedding provider chosen for the bound persona, if any.
 
         Returns:
             The exact source evidence recorded for this request.
@@ -702,23 +835,9 @@ class TillithContextService:
         req.contexts = [*before_history, *req.contexts, *after_history]
         recalled = []
         if binding["memory_enabled"] and binding["persona_id"]:
-            candidates = await self.list_memories(owner, binding["persona_id"])
-            tokens = re.findall(
-                r"[a-zA-Z0-9_]+|[\u3400-\u9fff]{1,2}", (req.prompt or "").casefold()
+            recalled = await self.recall(
+                owner, binding["persona_id"], req.prompt or "", embedder
             )
-            scored = [
-                (sum(token in item["text"].casefold() for token in set(tokens)), item)
-                for item in candidates
-                if not item["invalidated"]
-            ]
-            recalled = [
-                item
-                for score, item in sorted(
-                    scored,
-                    key=lambda pair: (-pair[0], not pair[1]["starred"], pair[1]["id"]),
-                )
-                if score > 0
-            ][:5]
             if recalled:
                 suffix.append(
                     "# Recalled memories\n"

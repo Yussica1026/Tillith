@@ -2,7 +2,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { chatRequest, managementRequest } from './api';
 
 export type PersonaOption = { id: string; name: string; folder_id: string | null; sort_order: number; default_config_id?: string | null; default_provider_id?: string | null };
-export type PersonaSettings = { persona_id: string; display_name: string; default_config_id: string | null; default_provider_id: string | null };
+export type PersonaSettings = { persona_id: string; display_name: string; default_config_id: string | null; default_provider_id: string | null; memory_embedding_provider_id?: string | null };
+export type EmbeddingOption = { id: string; name: string; model: string };
 export type Persona = { persona_id: string; system_prompt: string; begin_dialogs: { role: 'user' | 'assistant'; content: string }[]; tools?: string[] | null; folder_id: string | null; sort_order: number };
 export type PersonaFolder = { folder_id: string; name: string; parent_id: string | null; description?: string; sort_order: number; children?: PersonaFolder[] };
 export type WorldbookEntry = { id?: string; title: string; text: string; enabled: boolean; always_active: boolean; keywords: string[]; regex: boolean; case_sensitive: boolean; scan_depth: number; position: 'before_system' | 'after_system' | 'before_history' | 'after_history'; role: 'system' | 'user' | 'assistant'; priority: number };
@@ -13,6 +14,7 @@ export type MemoryWrite = Pick<Memory, 'persona_id' | 'type' | 'text' | 'starred
 export type SessionContext = { persona_id: string | null; worldbook_ids: string[]; memory_enabled: boolean; memory_tools_enabled: boolean };
 export type ContextSource = { session_id: string; run_id: string; checkpoint_id: string | null; persona_id: string | null; worldbooks: { book_id: string; entry_id: string; title: string; text: string; position: string; role: string }[]; memories: Pick<Memory, 'id' | 'text' | 'type' | 'source_message_id'>[]; memory_tools_enabled: boolean; created_at: string };
 
+export async function listEmbeddingOptions(): Promise<EmbeddingOption[]> { return (await chatRequest('/tillith/embedding-options')).providers; }
 export async function listPersonaOptions(): Promise<PersonaOption[]> { return (await chatRequest('/tillith/persona-options')).personas; }
 export function getPersonaSettings(id: string): Promise<PersonaSettings> { return chatRequest('/tillith/persona-settings/' + encodeURIComponent(id)); }
 export function savePersonaSettings(id: string, value: string | Partial<Omit<PersonaSettings, 'persona_id'>>): Promise<PersonaSettings> { return chatRequest('/tillith/persona-settings/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(typeof value === 'string' ? { display_name: value } : value) }); }

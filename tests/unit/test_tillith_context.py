@@ -266,3 +266,77 @@ async def test_rest_import_export_preserves_values_without_foreign_ids(service):
         assert "system_prompt" not in str(options) and "Synthetic persona" not in str(
             options
         )
+
+
+def test_fuzzy_score_matches_close_wording():
+    from astrbot.dashboard.services.tillith_context import fuzzy_score
+
+    assert fuzzy_score("今天想吃火锅", "她最喜欢吃火锅") >= 0.3
+    assert fuzzy_score("orchid?", "orchid uses synthetic sunlight") == 1.0
+    assert fuzzy_score("unrelated", "orchid uses synthetic sunlight") < 0.3
+    assert fuzzy_score("", "anything") == 0.0
+
+
+class SyntheticEmbedder:
+    """Maps each text onto fixed axes so meaning can match without shared words."""
+
+    provider_config = {"id": "synthetic-embedding"}
+    axes = (("rain", "雨", "umbrella"), ("tea", "茶", "matcha"))
+
+    def __init__(self, fail=False):
+        self.fail = fail
+        self.embedded = []
+
+    def vector(self, text):
+        return [float(any(word in text for word in axis)) for axis in self.axes] + [0.1]
+
+    async def get_embeddings(self, texts):
+        if self.fail:
+            raise RuntimeError("synthetic outage")
+        self.embedded.extend(texts)
+        return [self.vector(text) for text in texts]
+
+    async def get_embedding(self, text):
+        if self.fail:
+            raise RuntimeError("synthetic outage")
+        return self.vector(text)
+
+
+@pytest.mark.asyncio
+async def test_recall_uses_meaning_caches_vectors_and_falls_back(service):
+    umbrella = await service.save_memory(
+        "owner", {"persona_id": "synthetic-a", "text": "always carries an umbrella"}
+    )
+    await service.save_memory(
+        "owner", {"persona_id": "synthetic-a", "text": "likes matcha in winter"}
+    )
+    embedder = SyntheticEmbedder()
+
+    rows = await service.recall("owner", "synthetic-a", "下雨了", embedder)
+    assert [row["id"] for row in rows] == [umbrella["id"]]
+    assert len(embedder.embedded) == 2
+
+    await service.recall("owner", "synthetic-a", "rain again", embedder)
+    assert len(embedder.embedded) == 2  # cached vectors are reused
+
+    await service.save_memory("owner", {"text": "umbrella is blue"}, umbrella["id"])
+    await service.recall("owner", "synthetic-a", "rain", embedder)
+    assert embedder.embedded[-1] == "umbrella is blue"  # edited text is re-embedded
+
+    assert await service.recall("owner", "synthetic-a", "下雨了", None) == []
+    rows = await service.recall(
+        "owner", "synthetic-a", "matcha", SyntheticEmbedder(fail=True)
+    )
+    assert [row["text"] for row in rows] == ["likes matcha in winter"]
+    assert await service.recall("owner", "synthetic-b", "rain", embedder) == []
+
+
+@pytest.mark.asyncio
+async def test_preferences_store_memory_embedding_choice(service):
+    value = await service.persona_preferences(
+        "owner", "synthetic-a", {"memory_embedding_provider_id": "synthetic-embedding"}
+    )
+    assert value["memory_embedding_provider_id"] == "synthetic-embedding"
+    assert (await service.persona_preferences("owner", "synthetic-b"))[
+        "memory_embedding_provider_id"
+    ] is None

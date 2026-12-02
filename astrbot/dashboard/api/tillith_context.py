@@ -44,6 +44,7 @@ class PersonaSettingsPatch(BaseModel):
     display_name: str | None = Field(default=None, max_length=200)
     default_config_id: str | None = Field(default=None, max_length=200)
     default_provider_id: str | None = Field(default=None, max_length=200)
+    memory_embedding_provider_id: str | None = Field(default=None, max_length=200)
 
     @model_validator(mode="after")
     def validate_patch(self):
@@ -55,6 +56,7 @@ class PersonaSettingsPatch(BaseModel):
             self.display_name = self.display_name.strip()
         self.default_config_id = self.default_config_id or None
         self.default_provider_id = self.default_provider_id or None
+        self.memory_embedding_provider_id = self.memory_embedding_provider_id or None
         return self
 
 
@@ -213,7 +215,37 @@ async def patch_persona_settings(
             raise ApiError(
                 "Chat provider not available in this configuration", status_code=400
             )
+    if value["memory_embedding_provider_id"] and value[
+        "memory_embedding_provider_id"
+    ] not in {item["id"] for item in embedding_options(request)}:
+        raise ApiError("Embedding provider not available", status_code=400)
     return ok(await service.persona_preferences(auth.username, persona_id, patch))
+
+
+def embedding_options(request: Request):
+    """Embedding providers the owner has filled in on this core."""
+    manager = request.app.state.core_lifecycle.provider_manager
+    options = []
+    for provider in list(manager.embedding_provider_insts):
+        provider_id = provider.provider_config.get("id")
+        config = manager.get_provider_config_by_id(provider_id, merged=True)
+        if not provider_id or not config or not config.get("enable", False):
+            continue
+        options.append(
+            {
+                "id": provider_id,
+                "name": config.get("name") or provider_id,
+                "model": getattr(provider, "model", "") or config.get("embedding_model") or "",
+            }
+        )
+    return options
+
+
+@router.get("/tillith/embedding-options")
+async def get_embedding_options(
+    request: Request, auth: AuthContext = Depends(require_chat)
+):
+    return ok({"providers": embedding_options(request)})
 
 
 @router.get("/tillith/sessions/{session_id}/context")
