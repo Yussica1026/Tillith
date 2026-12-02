@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import * as api from './lib/api';
 import type { Attachment, ChatSelection, Connection, CoreStatus, Message, Session, SessionMeta, Settings } from './lib/api';
-import { Brand, Splash } from './components/Brand';
+import { Avatar } from './components/Avatar';
+import { IdentityPanel } from './components/IdentityPanel';
 import { Dialog } from './components/Dialog';
 import { EmptyState } from './components/EmptyState';
 import { Icon } from './components/Icon';
@@ -33,6 +34,7 @@ import { RememberMessageDialog } from './components/RememberMessageDialog';
 import { getPersonaSettings, updateSessionContext, type SessionContext } from './lib/context-api';
 import { prepareAttachment } from './lib/attachments';
 import { loadAppearance, loadChatPreferences, saveChatPreferences, type Appearance } from './lib/preferences';
+import { IdentityContext, loadIdentity, saveIdentity, type Identity } from './lib/identity';
 import './styles.css';
 import './themes.css';
 
@@ -40,7 +42,6 @@ type Screen = 'sessions' | 'chat' | 'settings' | 'more' | 'providers' | 'context
 const defaultSettings: Settings = { mode: 'cloud', serverUrl: '', apiKey: '' };
 
 export default function App() {
-  const [splash, setSplash] = useState(true);
   const [ready, setReady] = useState(false);
   const [screen, setScreen] = useState<Screen>('sessions');
   const [settings, setSettings] = useState<Settings>(defaultSettings);
@@ -64,6 +65,7 @@ export default function App() {
   const [managingSession, setManagingSession] = useState<Session | null>(null);
   const [searchMessages, setSearchMessages] = useState(false);
   const [appearance, setAppearance] = useState(loadAppearance);
+  const [identity, setIdentity] = useState(loadIdentity);
   const [attachmentPicker, setAttachmentPicker] = useState(false);
   const [managingMessage, setManagingMessage] = useState<Message | null>(null);
   const [versionMessage, setVersionMessage] = useState<Message | null>(null);
@@ -86,7 +88,6 @@ export default function App() {
   const cameraInput = useRef<HTMLInputElement>(null);
   const albumInput = useRef<HTMLInputElement>(null);
   const composeInput = useRef<HTMLTextAreaElement>(null);
-  const finishSplash = useCallback(() => setSplash(false), []);
   const currentWorkspace = useRef({ connection, screen });
   if (currentWorkspace.current.connection !== connection || currentWorkspace.current.screen !== screen) {
     currentWorkspace.current = { connection, screen };
@@ -110,6 +111,13 @@ export default function App() {
     try { localStorage.setItem('tillith.appearance', JSON.stringify(value)); }
     catch { setNotice('当前无法保存外观，重启后会恢复原设置。'); }
   }
+
+  function changeIdentity(value: Identity) {
+    setIdentity(value);
+    if (!saveIdentity(value)) setNotice('当前无法保存名字与头像，重启后会恢复原设置。');
+  }
+
+  useEffect(() => { document.title = identity.aiName || '对话'; }, [identity.aiName]);
 
   function restoreChatPreferences(linked: Connection) {
     const saved = loadChatPreferences(linked);
@@ -513,11 +521,11 @@ export default function App() {
     finally { setBusy(null); }
   }
 
-  return <div className="app-shell">
-    <div className="app-inner" inert={splash ? true : undefined}>
+  return <IdentityContext.Provider value={identity}><div className="app-shell">
+    <div className="app-inner">
       <header className="topbar">
-        {screen === 'chat' ? <button className="icon-button" type="button" aria-label="返回会话列表" onClick={() => setScreen('sessions')}><Icon name="back" /></button> : <Brand />}
-        {screen === 'chat' && <div className="chat-heading"><h1>{selected?.title || '新对话'}</h1><span>{settings.mode === 'device' ? '手机内置核心' : '云端 Tillith 核心'}</span></div>}
+        {screen === 'chat' ? <button className="icon-button" type="button" aria-label="返回会话列表" onClick={() => setScreen('sessions')}><Icon name="back" /></button> : <span className="topbar-identity"><Avatar src={identity.aiAvatar} />{identity.aiName && <span>{identity.aiName}</span>}</span>}
+        {screen === 'chat' && <div className="chat-heading"><h1>{selected?.title || '新对话'}</h1><span>{settings.mode === 'device' ? '手机内置核心' : '云端核心'}</span></div>}
         <button type="button" className={`connection-pill ${connection ? 'connection-pill--online' : ''}`} onClick={openSettings} disabled={streaming} aria-label="打开连接设置"><span className="status-dot" /><span>{connection ? (settings.mode === 'device' ? '本机' : '云端') : '未连接'}</span></button>
       </header>
 
@@ -525,11 +533,11 @@ export default function App() {
 
       {screen === 'sessions' && <main className="sessions-page">
         <div className="page-heading"><div><span className="eyebrow">属于你的对话</span><h1>会话</h1></div><button type="button" className="icon-button" onClick={() => void refreshSessions()} disabled={!connection || !!busy} aria-label="刷新会话"><Icon name="refresh" className={busy === 'sessions' ? 'spin' : ''} /></button></div>
-        <button type="button" className="new-conversation" onClick={() => void openSession()} disabled={!ready || !!busy || streaming}><span className="new-conversation-icon"><Icon name="plus" size={24} /></span><span><strong>新对话</strong><small>{connection ? '从此刻，开始聊聊' : '先连接你的 Tillith 核心'}</small></span><Icon name="chevron" size={18} /></button>
+        <button type="button" className="new-conversation" onClick={() => void openSession()} disabled={!ready || !!busy || streaming}><span className="new-conversation-icon"><Icon name="plus" size={24} /></span><span><strong>新对话</strong><small>{connection ? '从此刻，开始聊聊' : '先连接你的核心'}</small></span><Icon name="chevron" size={18} /></button>
         {sessions.length > 0 && <label className="session-search"><span className="visually-hidden">搜索会话</span><input type="search" placeholder="搜索会话名称" aria-label="搜索会话" value={search} onChange={(event) => setSearch(event.target.value)} /><span>{filteredSessions.length} 段</span></label>}
         {connection && <div className="session-filter-row"><div className="filter-tabs" aria-label="会话筛选">{([['all', '全部'], ['starred', '星标'], ['archived', '归档']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={sessionFilter === value} className={sessionFilter === value ? 'is-active' : ''} onClick={() => setSessionFilter(value)}>{label}</button>)}</div><button type="button" className="text-button" onClick={() => setSearchMessages(true)} disabled={streaming || !!busy}>搜索消息</button></div>}
         {sessions.length > 0 && filteredSessions.length === 0 && <p className="search-empty" role="status">{search.trim() ? '没有找到这段会话，换个名称试试。' : sessionFilter === 'archived' ? '还没有归档的会话。' : sessionFilter === 'starred' ? '还没有星标会话，可从会话菜单中添加。' : '会话已归档，可切换到归档查看。'}</p>}
-        {!ready || busy === 'sessions' ? <div className="loading-state"><Icon name="loader" className="spin" />正在读取会话…</div> : sessions.length === 0 ? <EmptyState title={connection ? '第一段对话，从这里开始' : '让 Tillith 与你连接'} action={!connection ? <button type="button" className="text-button" onClick={openSettings}>设置连接 <Icon name="arrow" size={16} /></button> : undefined}><p>{connection ? '点击「新对话」，写下想说的话。' : '选择云端核心，或检查手机内置核心。'}<br />{connection ? '之后的每一次聊天，都会留在这里。' : '连接后，你的会话会出现在这里。'}</p></EmptyState> : <SessionList sessions={filteredSessions} metadata={sessionMeta} disabled={!!busy || streaming} onOpen={(session) => void openSession(session)} onManage={setManagingSession} />}
+        {!ready || busy === 'sessions' ? <div className="loading-state"><Icon name="loader" className="spin" />正在读取会话…</div> : sessions.length === 0 ? <EmptyState title={connection ? '第一段对话，从这里开始' : '先连接核心'} action={!connection ? <button type="button" className="text-button" onClick={openSettings}>设置连接 <Icon name="arrow" size={16} /></button> : undefined}><p>{connection ? '点击「新对话」，写下想说的话。' : '选择云端核心，或检查手机内置核心。'}<br />{connection ? '之后的每一次聊天，都会留在这里。' : '连接后，你的会话会出现在这里。'}</p></EmptyState> : <SessionList sessions={filteredSessions} metadata={sessionMeta} disabled={!!busy || streaming} onOpen={(session) => void openSession(session)} onManage={setManagingSession} />}
         {streaming && selected && <button className="resume-chat" type="button" onClick={() => setScreen('chat')}><Icon name="loader" className="spin" />回复正在继续 · 返回对话<Icon name="chevron" size={16} /></button>}
       </main>}
 
@@ -538,8 +546,8 @@ export default function App() {
         <div className="composer-field"><textarea ref={composeInput} aria-label="输入消息" placeholder={connection ? '写下想说的话…' : '请先连接核心'} rows={2} value={text} onChange={(event) => setText(event.target.value)} disabled={!connection} onKeyDown={(event) => { if (!event.nativeEvent.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} /><div className="composer-actions"><input ref={fileInput} type="file" multiple className="visually-hidden" tabIndex={-1} aria-label="选择附件" onChange={(event) => void uploadFiles(event.target.files)} /><button type="button" className="icon-button" onClick={() => setAttachmentPicker(true)} disabled={!connection || !!busy || streaming} aria-label="添加图片、语音或文件"><Icon name={busy === 'upload' ? 'loader' : 'paperclip'} className={busy === 'upload' ? 'spin' : ''} /></button><button type="button" className="icon-button" aria-label="快捷短语" disabled={!connection || !!busy || streaming} onClick={() => { if (sessionContext?.persona_id) setShowPhrases(true); else setNotice('请先在“人格与世界书”中选择人格，再使用它的快捷短语。'); }}><Icon name="bolt" size={18} /></button><span className="composer-hint">{busy === 'upload' ? '正在上传附件' : '图片 · 语音 · 文件'}</span>{streaming ? <button type="button" className="send-button" onClick={() => abort.current?.abort()} aria-label="停止生成回复"><Icon name="stop" size={17} /></button> : <button type="submit" className="send-button" disabled={!connection || !!busy || (!text.trim() && !attachments.length)} aria-label="发送消息"><Icon name="arrow" size={21} /></button>}</div></div>
       </form></>}
 
-      {screen === 'settings' && <main className="settings-page"><div className="page-heading"><div><span className="eyebrow">把对话接到你的核心</span><h1>连接设置</h1></div></div><ServerProfilesPanel value={draft} disabled={!!busy || streaming} onChange={setDraft} onConnect={connectSettings} onRemove={removeServerProfile} /><form onSubmit={(event) => void saveConnection(event)}><fieldset className="mode-fieldset"><legend>运行模式</legend><div className="mode-options"><button type="button" className={`mode-option ${draft.mode === 'cloud' ? 'is-selected' : ''}`} aria-pressed={draft.mode === 'cloud'} onClick={() => setDraft({ ...draft, mode: 'cloud' })} disabled={!!busy || streaming}><Icon name="cloud" size={25} /><strong>云端核心</strong><span>连接你的 Tillith 服务器</span>{draft.mode === 'cloud' && <Icon name="check" className="mode-check" size={14} />}</button><button type="button" className={`mode-option ${draft.mode === 'device' ? 'is-selected' : ''}`} aria-pressed={draft.mode === 'device'} onClick={() => setDraft({ ...draft, mode: 'device' })} disabled={!!busy || streaming}><Icon name="device" size={25} /><strong>手机内置核心</strong><span>在这台手机中运行</span>{draft.mode === 'device' && <Icon name="check" className="mode-check" size={14} />}</button></div></fieldset>
-        {draft.mode === 'cloud' ? <section className="settings-section"><label htmlFor="server-url">服务器地址</label><input id="server-url" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://你的服务器地址" value={draft.serverUrl} onChange={(event) => setDraft({ ...draft, serverUrl: event.target.value })} required={Capacitor.isNativePlatform()} disabled={!!busy} /><p className="field-help">填写你自己的 Tillith 云端核心地址。</p><label htmlFor="api-key">API Key</label><input id="api-key" type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="粘贴连接密钥" value={draft.apiKey} onChange={(event) => setDraft({ ...draft, apiKey: event.target.value })} required disabled={!!busy} /><p className="field-help">聊天身份由核心验证，无需另外填写用户名。</p></section> : <section className="core-state"><div className="core-state-heading"><span className={`status-dot ${core?.running ? 'status-dot--online' : ''}`} /><strong>{core ? (core.running ? '核心正在运行' : core.restartRequired ? '需重新打开 Tillith' : core.state === 'starting' ? '核心正在启动' : core.available ? '核心尚未启动' : '内置核心暂不可用') : '正在检测核心'}</strong></div><p>{core?.message || '正在检查这台手机的核心状态…'}</p><button type="button" className="secondary-button" disabled={!!busy || core?.running || core?.restartRequired || core?.state === 'starting'} onClick={() => void startCore()}><Icon name={busy === 'core' ? 'loader' : 'refresh'} className={busy === 'core' ? 'spin' : ''} size={17} />{busy === 'core' || core?.state === 'starting' ? '正在启动…' : core?.restartRequired ? '需重新打开 Tillith' : core?.available ? '启动内置核心' : '检查并启动'}</button></section>}
+      {screen === 'settings' && <main className="settings-page"><div className="page-heading"><div><span className="eyebrow">把对话接到你的核心</span><h1>连接设置</h1></div></div><ServerProfilesPanel value={draft} disabled={!!busy || streaming} onChange={setDraft} onConnect={connectSettings} onRemove={removeServerProfile} /><form onSubmit={(event) => void saveConnection(event)}><fieldset className="mode-fieldset"><legend>运行模式</legend><div className="mode-options"><button type="button" className={`mode-option ${draft.mode === 'cloud' ? 'is-selected' : ''}`} aria-pressed={draft.mode === 'cloud'} onClick={() => setDraft({ ...draft, mode: 'cloud' })} disabled={!!busy || streaming}><Icon name="cloud" size={25} /><strong>云端核心</strong><span>连接你的服务器</span>{draft.mode === 'cloud' && <Icon name="check" className="mode-check" size={14} />}</button><button type="button" className={`mode-option ${draft.mode === 'device' ? 'is-selected' : ''}`} aria-pressed={draft.mode === 'device'} onClick={() => setDraft({ ...draft, mode: 'device' })} disabled={!!busy || streaming}><Icon name="device" size={25} /><strong>手机内置核心</strong><span>在这台手机中运行</span>{draft.mode === 'device' && <Icon name="check" className="mode-check" size={14} />}</button></div></fieldset>
+        {draft.mode === 'cloud' ? <section className="settings-section"><label htmlFor="server-url">服务器地址</label><input id="server-url" type="url" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="https://你的服务器地址" value={draft.serverUrl} onChange={(event) => setDraft({ ...draft, serverUrl: event.target.value })} required={Capacitor.isNativePlatform()} disabled={!!busy} /><p className="field-help">填写你自己的云端核心地址。</p><label htmlFor="api-key">API Key</label><input id="api-key" type="password" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="粘贴连接密钥" value={draft.apiKey} onChange={(event) => setDraft({ ...draft, apiKey: event.target.value })} required disabled={!!busy} /><p className="field-help">聊天身份由核心验证，无需另外填写用户名。</p></section> : <section className="core-state"><div className="core-state-heading"><span className={`status-dot ${core?.running ? 'status-dot--online' : ''}`} /><strong>{core ? (core.running ? '核心正在运行' : core.restartRequired ? '需重新打开应用' : core.state === 'starting' ? '核心正在启动' : core.available ? '核心尚未启动' : '内置核心暂不可用') : '正在检测核心'}</strong></div><p>{core?.message || '正在检查这台手机的核心状态…'}</p><button type="button" className="secondary-button" disabled={!!busy || core?.running || core?.restartRequired || core?.state === 'starting'} onClick={() => void startCore()}><Icon name={busy === 'core' ? 'loader' : 'refresh'} className={busy === 'core' ? 'spin' : ''} size={17} />{busy === 'core' || core?.state === 'starting' ? '正在启动…' : core?.restartRequired ? '需重新打开应用' : core?.available ? '启动内置核心' : '检查并启动'}</button></section>}
         <section className="settings-section management-settings"><label htmlFor="management-key">管理 API Key</label><input id="management-key" type="password" autoComplete="off" spellCheck={false} placeholder="管理功能使用独立密钥" value={draft.managementKey || ''} onChange={(event) => setDraft({ ...draft, managementKey: event.target.value })} disabled={!!busy} /><p className="field-help">与聊天密钥分开保存。线路管理需要 provider、人格管理需要 persona、工具与 MCP 需要 mcp、联网搜索需要 config、对话备份需要 data 权限。</p></section><button type="submit" className="primary-button connect-button" disabled={!!busy || streaming || (draft.mode === 'device' && !core?.running)}>{busy === 'connect' ? <><Icon name="loader" className="spin" size={18} />正在连接…</> : <><Icon name="check" size={18} />保存并连接</>}</button><p className="settings-footnote">云端与手机模式使用各自的核心。<br />切换连接后，会话列表随当前核心更新。</p>
       </form><div id="push-controls" />{connection && <div className="connected-details"><span className="status-dot status-dot--online" /><span>已连接{settings.mode === 'device' ? '手机内置核心' : '云端核心'}</span></div>}</main>}
 
@@ -549,6 +557,7 @@ export default function App() {
         </button>
         <button type="button" className="more-entry" disabled={!connection || streaming} onClick={() => setScreen('life')}><Icon name="chat" /><span>生活簿<small>留言板、共同日记与生活记录</small></span><Icon name="chevron" size={17} /></button>
         {([['book', '共读', '阅读、书签与批注'], ['film', '共影', '看字幕，聊这一幕'], ['music', '听歌', '歌单、歌词与陪聊']] as const).map(([kind, title, subtitle]) => <button key={kind} type="button" className="more-entry" disabled={streaming} onClick={() => setScreen(kind)}><Icon name="bookmark" /><span>{title}<small>{subtitle}</small></span><Icon name="chevron" size={17} /></button>)}
+        <IdentityPanel value={identity} onChange={changeIdentity} />
         <AppearancePanel value={appearance} onChange={changeAppearance} /></main>}
       {screen === 'book' && <ReaderWorkspace key={connection?.storageId || 'offline'} storageId={connection?.storageId || 'offline'} onAsk={askAboutWork} onBack={() => setScreen('more')} />}
       {(screen === 'film' || screen === 'music') && <MediaWorkspace key={screen + (connection?.storageId || 'offline')} kind={screen} storageId={connection?.storageId || 'offline'} onAsk={askAboutWork} onBack={() => setScreen('more')} />}
@@ -582,6 +591,5 @@ export default function App() {
       <button type="button" className="danger-text" disabled={!!busy} onClick={() => { setEditing({ session: managingSession, action: 'delete' }); setManagingSession(null); }}>删除会话</button>
     </div></Dialog>}
     {editing && <Dialog title={editing.action === 'rename' ? '重命名会话' : '删除这段会话？'} onClose={() => { if (!busy) setEditing(null); }}><form onSubmit={(event) => void editSession(event)}>{editing.action === 'rename' ? <label className="dialog-field">会话名称<input autoFocus value={newTitle} maxLength={100} required onChange={(event) => setNewTitle(event.target.value)} /></label> : <p className="dialog-description">「{editing.session.title || '未命名对话'}」及其中的消息将从当前核心删除，此操作无法撤销。</p>}<div className="dialog-actions"><button className="secondary-button" type="button" disabled={!!busy} onClick={() => setEditing(null)}>取消</button><button className={editing.action === 'delete' ? 'danger-button' : 'primary-button'} type="submit" disabled={!!busy || (editing.action === 'rename' && !newTitle.trim())}>{busy === 'edit' ? '正在保存…' : editing.action === 'delete' ? '删除会话' : '保存名称'}</button></div></form></Dialog>}
-    {splash && <Splash onFinish={finishSplash} />}
-  </div>;
+  </div></IdentityContext.Provider>;
 }

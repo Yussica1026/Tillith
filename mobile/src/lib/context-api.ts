@@ -35,7 +35,7 @@ export async function deleteWorldbook(id: string): Promise<void> { await chatReq
 export async function importWorldbooks(value: unknown): Promise<Worldbook[]> { return (await chatRequest('/tillith/worldbooks/import', { method: 'POST', body: JSON.stringify(value) })).worldbooks; }
 export async function exportWorldbook(book: Worldbook): Promise<boolean> {
   const data = await chatRequest('/tillith/worldbooks/' + encodeURIComponent(book.id) + '/export');
-  const text = JSON.stringify(data, null, 2), name = (book.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 60) || 'Tillith-worldbook') + '.json';
+  const text = JSON.stringify(data, null, 2), name = (book.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').slice(0, 60) || 'worldbook') + '.json';
   if (Capacitor.isNativePlatform()) {
     const files = registerPlugin<{ saveText(options: { name: string; text: string }): Promise<{ cancelled?: boolean }> }>('TillithFiles');
     return !(await files.saveText({ name, text })).cancelled;

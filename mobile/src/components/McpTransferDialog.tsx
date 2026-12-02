@@ -77,7 +77,7 @@ export function McpTransferDialog({ mode, servers, onClose, onChanged, onExporte
     setPending('save'); setError('');
     try {
       const text = JSON.stringify(buildMcpExport(exportedServers), null, 2);
-      const name = 'Tillith-MCP.json';
+      const name = 'MCP.json';
       if (Capacitor.isNativePlatform()) {
         const files = registerPlugin<{ saveText(options: { name: string; text: string }): Promise<{ cancelled?: boolean }> }>('TillithFiles');
         if ((await files.saveText({ name, text })).cancelled) return;

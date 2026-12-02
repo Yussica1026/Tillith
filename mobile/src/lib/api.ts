@@ -68,7 +68,7 @@ function baseUrl(value: string): string {
 }
 
 function requireConnection() {
-  if (!current) throw new Error('请先在设置中连接 Tillith。');
+  if (!current) throw new Error('请先在设置中连接核心。');
   return current;
 }
 
@@ -99,7 +99,7 @@ async function request(path: string, init: RequestInit = {}): Promise<any> {
     throw new Error(`HTTP ${response.status}：${safeError(body?.message || body?.detail || '请求未完成，请稍后重试。')}`);
   }
   let envelope;
-  try { envelope = await response.json(); } catch { throw new Error('服务器响应格式不正确，请确认连接的是 Tillith 核心。'); }
+  try { envelope = await response.json(); } catch { throw new Error('服务器响应格式不正确，请确认连接的地址是否正确。'); }
   if (current !== connection) throw new DOMException('Connection changed', 'AbortError');
   if (envelope.status !== 'ok') throw new Error(safeError(envelope.message || '操作未完成，请检查会话是否仍存在及账号权限。'));
   return envelope.data;
@@ -151,7 +151,7 @@ export async function exportConversationBackup(sessionId: string): Promise<{ blo
   if (!response.headers.get('Content-Disposition')?.toLowerCase().includes('attachment')) throw new Error('服务器没有返回会话备份文件，请检查会话和数据权限。');
   const blob = await response.blob();
   if (current !== identity) throw new DOMException('Connection changed', 'AbortError');
-  return { blob, filename: `Tillith-conversation-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl` };
+  return { blob, filename: `conversation-${new Date().toISOString().replace(/[:.]/g, '-')}.jsonl` };
 }
 
 export function disconnect(): void {
@@ -173,13 +173,13 @@ export async function connect(settings: Settings): Promise<Connection> {
     managementKey = local.managementKey || managementKey;
   } else {
     base = baseUrl(settings.serverUrl); key = settings.apiKey.trim();
-    if (!key) throw new Error('请填写 Tillith 的聊天 API Key。');
+    if (!key) throw new Error('请填写聊天 API Key。');
   }
   const identity = { base, key, username: '', managementKey };
   current = identity;
   try {
     const profile = await request('/tillith/profile');
-    if (profile.app !== 'Tillith' || typeof profile.username !== 'string') throw new Error('该服务尚未包含 Tillith 的身份接口，请更新核心。');
+    if (profile.app !== 'Tillith' || typeof profile.username !== 'string') throw new Error('该服务尚未包含身份接口，请更新核心。');
     if (current !== identity) throw new DOMException('Connection changed', 'AbortError');
     identity.username = profile.username;
     return { mode: settings.mode, username: profile.username, label: settings.mode === 'device' ? '手机内置核心' : '云端核心', storageId: JSON.stringify([settings.mode === 'device' ? 'device' : base, profile.username]) };
@@ -430,7 +430,7 @@ export async function streamChat(action: ChatAction, onEvent: (event: StreamEven
           t: action.type, session_id: action.sessionId,
           ...(selection?.configId ? { config_id: selection.configId } : {}),
           ...(selection?.providerId ? { selected_provider: selection.providerId, selected_model: selection.model } : {}),
-          flags: { enable_streaming: selection?.streaming !== false, enable_reasoning: true, enable_inline_genui: false, enable_default_system_prompt: true },
+          flags: { enable_streaming: selection?.streaming !== false, enable_reasoning: true, enable_inline_genui: false, enable_default_system_prompt: false },
         };
         if (action.type === 'send') command.message = [{ type: 'plain', text: action.text }, ...action.attachments.map(attachment => ({ type: attachment.type, attachment_id: attachment.id, filename: attachment.name }))];
         if (action.type === 'edit' || action.type === 'regenerate') command.message_id = action.messageId;

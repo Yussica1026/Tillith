@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { attachmentUrl, type Attachment, type Message } from '../lib/api';
-import { Brand } from './Brand';
+import { messageLabel, replyLabel, useIdentity } from '../lib/identity';
+import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 import { CopyButton, MessageContent } from './MessageContent';
 
@@ -51,8 +52,11 @@ function MessageAttachment({ attachment }: { attachment: Attachment }) {
 
 export function MessageBubble({ message, onManage, disabled }: { message: Message; onManage?: () => void; disabled?: boolean }) {
   const assistant = message.role === 'assistant';
-  return <article id={'message-' + message.id} tabIndex={-1} className={`message message--${message.role} ${message.status === 'error' ? 'message--error' : ''}`} aria-label={assistant ? 'Tillith 的回复' : '我的消息'}>
-    {assistant && <div className="message-author"><Brand compact /><span>Tillith</span>{message.status === 'streaming' && <span className="writing-label">正在回复</span>}</div>}
+  const identity = useIdentity();
+  const showUser = !assistant && (identity.userName || identity.userAvatar);
+  return <article id={'message-' + message.id} tabIndex={-1} className={`message message--${message.role} ${message.status === 'error' ? 'message--error' : ''}`} aria-label={assistant ? replyLabel(identity) : messageLabel(identity)}>
+    {assistant && <div className="message-author"><Avatar src={identity.aiAvatar} />{identity.aiName && <span>{identity.aiName}</span>}{message.status === 'streaming' && <span className="writing-label">正在回复</span>}</div>}
+    {showUser && <div className="message-author message-author--user">{identity.userName && <span>{identity.userName}</span>}<Avatar src={identity.userAvatar} /></div>}
     <div className="message-body">
       {message.reasoning && <details className="message-reasoning"><summary>思考过程</summary><p>{message.reasoning}</p></details>}
       {message.text && (assistant ? <MessageContent text={message.text} /> : <div className="message-text">{message.text}</div>)}

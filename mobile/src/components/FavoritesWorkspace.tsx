@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { deleteFavorite, listFavorites, safeError, type Favorite, type Session } from '../lib/api';
+import { messageLabel, replyLabel, useIdentity } from '../lib/identity';
 import { Icon } from './Icon';
 import { MessageContent } from './MessageContent';
 import './favorites.css';
@@ -12,6 +13,7 @@ function favoriteDate(value: string): string {
 const attachmentLabels = { image: '图片', record: '语音', file: '文件', video: '视频' } as const;
 
 export function FavoritesWorkspace({ onBack, onOpen }: { onBack: () => void; onOpen: (session: Session, messageId: string) => void }) {
+  const identity = useIdentity();
   const [items, setItems] = useState<Favorite[]>([]);
   const [query, setQuery] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
@@ -71,7 +73,7 @@ export function FavoritesWorkspace({ onBack, onOpen }: { onBack: () => void; onO
     {loading ? <div className="loading-state"><Icon name="loader" className="spin" />读取珍藏…</div> : items.length === 0 ? <div className="favorites-empty"><span className="favorite-ribbon" aria-hidden="true"><Icon name="bookmark" /></span><h2>{appliedQuery ? '没有找到相符的珍藏' : '还没有珍藏'}</h2><p>{appliedQuery ? '换一个词，或清除搜索查看全部。' : '在已保存的消息里打开“操作”，就能把这一刻留在这里。'}</p></div> : <section className="favorite-list" aria-label="珍藏列表">
       {items.map(item => <article className="favorite-card" key={item.id}>
         <span className="favorite-ribbon" aria-hidden="true"><Icon name="bookmark" size={17} /></span>
-        <header><div><span>{item.role === 'assistant' ? 'Tillith 的回复' : '我的消息'}</span><strong>{item.session_title || '新的对话'}</strong></div><time dateTime={item.created_at}>{favoriteDate(item.created_at)}</time></header>
+        <header><div><span>{item.role === 'assistant' ? replyLabel(identity) : messageLabel(identity)}</span><strong>{item.session_title || '新的对话'}</strong></div><time dateTime={item.created_at}>{favoriteDate(item.created_at)}</time></header>
         {item.text ? (item.role === 'assistant' ? <MessageContent text={item.text} /> : <p className="favorite-text">{item.text}</p>) : <p className="favorite-text favorite-text--empty">这条珍藏只有附件</p>}
         {!!item.attachments?.length && <ul className="favorite-attachments" aria-label="附件快照">{item.attachments.map((attachment, index) => <li key={`${attachment.id}-${index}`}><Icon name={attachment.type === 'image' ? 'image' : 'file'} size={15} /><span>{attachment.name}</span><small>{attachmentLabels[attachment.type]}</small></li>)}</ul>}
         <footer><button type="button" className="text-button" onClick={() => onOpen({ id: item.session_id, title: item.session_title || '新的对话', updatedAt: item.created_at }, item.message_id)}><Icon name="chat" size={15} />回到原对话</button><button type="button" className="text-button favorite-delete" disabled={pending === item.id} onClick={() => void remove(item)}><Icon name="trash" size={15} />{pending === item.id ? '正在移除…' : '移出珍藏'}</button></footer>
