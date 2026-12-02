@@ -47,6 +47,21 @@ export async function avatarFromFile(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
+// Persona avatars are per server, since persona IDs are only unique on one core.
+const personaAvatarKey = (storageId: string) => 'tillith.persona-avatars:' + storageId;
+export function loadPersonaAvatars(storageId: string): Record<string, string> {
+  try {
+    const value = JSON.parse(localStorage.getItem(personaAvatarKey(storageId)) || '{}');
+    return Object.fromEntries(Object.entries(value).map(([id, image]) => [id, avatar(image)]).filter(([, image]) => image));
+  } catch { return {}; }
+}
+export function savePersonaAvatar(storageId: string, personaId: string, value: string): boolean {
+  const avatars = loadPersonaAvatars(storageId);
+  if (avatar(value)) avatars[personaId] = value; else delete avatars[personaId];
+  try { localStorage.setItem(personaAvatarKey(storageId), JSON.stringify(avatars)); return true; }
+  catch { return false; }
+}
+
 export const IdentityContext = createContext<Identity>(emptyIdentity);
 export const useIdentity = () => useContext(IdentityContext);
 

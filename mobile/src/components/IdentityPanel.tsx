@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { avatarFromFile, type Identity } from '../lib/identity';
 import { Avatar } from './Avatar';
 
-function AvatarField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function AvatarField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   async function pick(file?: File) {

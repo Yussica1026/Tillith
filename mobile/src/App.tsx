@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Capacitor } from '@capacitor/core';
 import * as api from './lib/api';
 import type { Attachment, ChatSelection, Connection, CoreStatus, Message, Session, SessionMeta, Settings } from './lib/api';
@@ -31,10 +31,10 @@ import { ContextWorkspace } from './components/ContextWorkspace';
 import { SessionContextPanel } from './components/SessionContextPanel';
 import { QuickPhrases } from './components/QuickPhrases';
 import { RememberMessageDialog } from './components/RememberMessageDialog';
-import { getPersonaSettings, updateSessionContext, type SessionContext } from './lib/context-api';
+import { getPersonaSettings, listPersonaOptions, updateSessionContext, type SessionContext } from './lib/context-api';
 import { prepareAttachment } from './lib/attachments';
 import { loadAppearance, loadChatPreferences, saveChatPreferences, type Appearance } from './lib/preferences';
-import { IdentityContext, loadIdentity, saveIdentity, type Identity } from './lib/identity';
+import { IdentityContext, loadIdentity, loadPersonaAvatars, saveIdentity, type Identity } from './lib/identity';
 import './styles.css';
 import './themes.css';
 
@@ -66,6 +66,7 @@ export default function App() {
   const [searchMessages, setSearchMessages] = useState(false);
   const [appearance, setAppearance] = useState(loadAppearance);
   const [identity, setIdentity] = useState(loadIdentity);
+  const [personaNames, setPersonaNames] = useState<Record<string, string>>({});
   const [attachmentPicker, setAttachmentPicker] = useState(false);
   const [managingMessage, setManagingMessage] = useState<Message | null>(null);
   const [versionMessage, setVersionMessage] = useState<Message | null>(null);
@@ -118,6 +119,18 @@ export default function App() {
   }
 
   useEffect(() => { document.title = identity.aiName || '对话'; }, [identity.aiName]);
+
+  // A chat bound to a persona shows that persona's own name and avatar.
+  const chatPersona = screen === 'chat' && connection ? sessionContext?.persona_id || null : null;
+  useEffect(() => {
+    if (!chatPersona) return;
+    let active = true;
+    void listPersonaOptions().then((items) => { if (active) setPersonaNames(Object.fromEntries(items.map((item) => [item.id, item.name]))); }).catch(() => {});
+    return () => { active = false; };
+  }, [chatPersona, connection]);
+  const shownIdentity = useMemo(() => chatPersona && connection
+    ? { ...identity, aiName: personaNames[chatPersona] || identity.aiName, aiAvatar: loadPersonaAvatars(connection.storageId)[chatPersona] || identity.aiAvatar }
+    : identity, [identity, chatPersona, connection, personaNames]);
 
   function restoreChatPreferences(linked: Connection) {
     const saved = loadChatPreferences(linked);
@@ -521,7 +534,7 @@ export default function App() {
     finally { setBusy(null); }
   }
 
-  return <IdentityContext.Provider value={identity}><div className="app-shell">
+  return <IdentityContext.Provider value={shownIdentity}><div className="app-shell">
     <div className="app-inner">
       <header className="topbar">
         {screen === 'chat' ? <button className="icon-button" type="button" aria-label="返回会话列表" onClick={() => setScreen('sessions')}><Icon name="back" /></button> : <span className="topbar-identity"><Avatar src={identity.aiAvatar} />{identity.aiName && <span>{identity.aiName}</span>}</span>}
