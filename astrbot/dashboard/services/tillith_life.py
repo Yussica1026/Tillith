@@ -32,12 +32,20 @@ from sqlalchemy import (
 )
 from sqlalchemy import text as sql_text
 
-from astrbot.core.db.po import Persona, PlatformSession
+from astrbot.core.db.po import Persona, PlatformMessageHistory, PlatformSession
 from astrbot.dashboard.responses import ApiError
 from astrbot.dashboard.services.tillith_context import bindings, get_context_service
 
 Category = Literal[
-    "board", "diary", "expense", "diet", "cycle", "daily", "memo", "anniversary"
+    "board",
+    "diary",
+    "expense",
+    "diet",
+    "cycle",
+    "daily",
+    "memo",
+    "anniversary",
+    "dream",
 ]
 EntryText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)
@@ -104,6 +112,17 @@ fields = (
     life.c.created_at,
 )
 
+
+# A feature prompt: dreaming needs one. The persona's own prompt stays the system prompt.
+DREAM_PROMPT = (
+    "Tonight you are asleep and dreaming. Below are pieces of your recent "
+    "conversations and some things you remember. Write the dream you have tonight, "
+    "in first person, as yourself. Dreams can be strange, symbolic and jump between "
+    "scenes; let real details drift in without retelling them. Use the same language "
+    "as the conversations. Write 150 to 500 characters and output only the dream."
+)
+DREAM_MESSAGES = 40
+DREAM_MEMORIES = 10
 
 READ_TOOL = "life_read"
 WRITE_TOOL = "life_write"
@@ -225,7 +244,9 @@ class LifeService:
             )
             return [dict(row) for row in (await conn.execute(query)).mappings()]
 
-    async def create(self, owner, persona_id, value: EntryWrite, *, session_id=None):
+    async def create(
+        self, owner, persona_id, value: EntryWrite, *, session_id=None, author=None
+    ):
         tool = WRITE_TOOL if session_id is not None else None
         if value.category == "diary" and not value.ai_visible:
             raise ApiError("Private diaries must be kept on the device")
@@ -249,7 +270,7 @@ class LifeService:
                     raise ApiError("Parent board post unavailable", 404)
             record = {
                 "id": str(uuid4()),
-                "author": "ai" if tool else "user",
+                "author": author or ("ai" if tool else "user"),
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 **value.model_dump(),
             }
@@ -283,3 +304,91 @@ class LifeService:
                 raise ApiError("Private diaries must be kept on the device")
             await conn.execute(update(life).where(target).values(**changes))
             return {**row, **changes}
+
+    async def dream(self, owner, persona_id, generate):
+        """Write tonight's dream for a persona from its recent chats and memories.
+
+        Args:
+            owner: Authenticated username.
+            persona_id: Persona that dreams; its own prompt is the system prompt.
+            generate: Async callable ``(system_prompt, prompt) -> str``.
+
+        Returns:
+            The saved dream entry, written by the AI and visible to it.
+
+        Raises:
+            ApiError: If the persona is missing, there is nothing to dream about,
+                or the model returns nothing.
+        """
+        persona = await self.db.get_persona_by_id(persona_id)
+        if not persona:
+            raise ApiError("Persona not found", 404)
+        context = get_context_service(self.db)
+        await context.ensure_schema()
+        async with self.db.engine.connect() as conn:
+            sessions = (
+                await conn.execute(
+                    select(bindings.c.session_id).where(
+                        bindings.c.creator == owner,
+                        bindings.c.persona_id == persona_id,
+                    )
+                )
+            ).scalars().all()
+            rows = (
+                (
+                    await conn.execute(
+                        select(PlatformMessageHistory.content)
+                        .where(
+                            PlatformMessageHistory.platform_id == "webchat",
+                            PlatformMessageHistory.user_id.in_(sessions),
+                        )
+                        .order_by(PlatformMessageHistory.id.desc())
+                        .limit(DREAM_MESSAGES)
+                    )
+                )
+                .scalars()
+                .all()
+                if sessions
+                else []
+            )
+        lines = []
+        for content in reversed(rows):
+            text = "".join(
+                part["text"]
+                for part in content.get("message") or []
+                if isinstance(part, dict)
+                and part.get("type") == "plain"
+                and isinstance(part.get("text"), str)
+            ).strip()
+            if text:
+                speaker = "User" if content.get("type") == "user" else "You"
+                lines.append(f"{speaker}: {text[:500]}")
+        remembered = [
+            item["text"][:300]
+            for item in (await context.list_memories(owner, persona_id))[
+                :DREAM_MEMORIES
+            ]
+        ]
+        if not lines and not remembered:
+            raise ApiError("Nothing to dream about yet; chat a little first", 409)
+        prompt = (
+            DREAM_PROMPT
+            + "\n\nRecent conversations:\n"
+            + ("\n".join(lines) or "(none)")
+            + "\n\nThings you remember:\n"
+            + ("\n".join(f"- {item}" for item in remembered) or "(none)")
+        )
+        text = ((await generate(persona.system_prompt or "", prompt)) or "").strip()
+        if not text:
+            raise ApiError("The model returned an empty dream", 502)
+        return await self.create(
+            owner,
+            persona_id,
+            EntryWrite(
+                category="dream",
+                text=text[:8000],
+                day=date.today().isoformat(),
+                ai_visible=True,
+            ),
+            author="ai",
+        )

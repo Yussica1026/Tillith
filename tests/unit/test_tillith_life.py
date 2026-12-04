@@ -214,3 +214,45 @@ async def test_persona_tool_selections_follow_renamed_tools(fixture):
         "web_search",
     ]
     assert (await db.get_persona_by_id("b")).tools is None
+
+
+@pytest.mark.asyncio
+async def test_dream_uses_bound_chats_memories_and_persona_prompt(fixture):
+    db, owner, _ = fixture
+    service = get_life_service(db)
+    calls = []
+
+    async def generate(system_prompt, prompt):
+        calls.append((system_prompt, prompt))
+        return "  A synthetic dream about lanterns.  "
+
+    with pytest.raises(ApiError) as empty:
+        await service.dream(owner, "team/a", generate)
+    assert empty.value.status_code == 409 and not calls
+
+    for kind, text in (("user", "Synthetic lantern talk"), ("bot", "Synthetic reply")):
+        await db.insert_platform_message_history(
+            "webchat", "s", {"type": kind, "message": [{"type": "plain", "text": text}]}
+        )
+    # Chats from another owner's or unbound session never reach the dream.
+    await db.insert_platform_message_history(
+        "webchat", "foreign", {"type": "user", "message": [{"type": "plain", "text": "Foreign secret"}]}
+    )
+    await get_context_service(db).save_memory(
+        owner, {"persona_id": "team/a", "type": "note", "text": "Synthetic memory of rain"}
+    )
+
+    entry = await service.dream(owner, "team/a", generate)
+    system_prompt, prompt = calls[-1]
+    assert system_prompt == "Synthetic A"
+    assert "User: Synthetic lantern talk" in prompt and "You: Synthetic reply" in prompt
+    assert "Synthetic memory of rain" in prompt and "Foreign secret" not in prompt
+    assert entry["category"] == "dream" and entry["author"] == "ai"
+    assert entry["ai_visible"] is True and entry["text"] == "A synthetic dream about lanterns."
+
+    async def silent(system_prompt, prompt):
+        return ""
+
+    with pytest.raises(ApiError) as blank:
+        await service.dream(owner, "team/a", silent)
+    assert blank.value.status_code == 502

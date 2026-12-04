@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { listPersonaOptions, type PersonaOption } from '../lib/context-api';
-import { createLifeEntry, deleteLifeEntry, listLifeEntries, updateLifeEntry, type LifeCategory, type LifeEntry, type LifeWrite } from '../lib/life-api';
+import { createLifeEntry, deleteLifeEntry, dream, listLifeEntries, updateLifeEntry, type LifeCategory, type LifeEntry, type LifeWrite } from '../lib/life-api';
 import { deletePrivateDiary, listPrivateDiary, savePrivateDiary } from '../lib/private-diary';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
 import './context.css';
 import './life.css';
 
-const tabs = { board: '留言板', diary: '共同日记', life: '生活记录' } as const;
-const categories: Record<LifeCategory, string> = { board: '留言', diary: '日记', expense: '记账', diet: '饮食', cycle: '生理期', daily: '日常', memo: '备忘', anniversary: '纪念日／倒数日' };
-const lifeCategories = Object.entries(categories).filter(([id]) => id !== 'board' && id !== 'diary');
+const tabs = { board: '留言板', diary: '共同日记', life: '生活记录', dream: '梦' } as const;
+const categories: Record<LifeCategory, string> = { board: '留言', diary: '日记', expense: '记账', diet: '饮食', cycle: '生理期', daily: '日常', memo: '备忘', anniversary: '纪念日／倒数日', dream: '梦' };
+const lifeCategories = Object.entries(categories).filter(([id]) => id !== 'board' && id !== 'diary' && id !== 'dream');
 type Tab = keyof typeof tabs;
 type DisplayEntry = LifeEntry & { local: boolean };
 type Draft = LifeWrite & { original?: DisplayEntry; local: boolean };
@@ -74,7 +74,7 @@ function LifeEntries({ scope, persona, tab }: { scope: string; persona: PersonaO
   }, [persona.id, tab, scope, revision]);
 
   const entries: DisplayEntry[] = [
-    ...(remote || []).filter(item => tab === 'life' ? item.category !== 'diary' && item.category !== 'board' : item.category === tab).map(item => ({ ...item, local: false })),
+    ...(remote || []).filter(item => tab === 'life' ? item.category !== 'diary' && item.category !== 'board' && item.category !== 'dream' : item.category === tab).map(item => ({ ...item, local: false })),
     ...(local || []).map(item => ({ ...item, local: true })),
   ].sort((a, b) => b.day.localeCompare(a.day) || b.created_at.localeCompare(a.created_at));
   const parents = new Map(entries.filter(item => !item.parent_id).map(item => [item.id, item]));
@@ -86,7 +86,7 @@ function LifeEntries({ scope, persona, tab }: { scope: string; persona: PersonaO
   }
   const visible = entries.filter(item => (!item.parent_id || !parents.has(item.parent_id)) && (!filter || (tab === 'diary' ? item.author === filter : item.category === filter)));
   const loading = (!remote && !remoteError) || (tab === 'diary' && !local && !localError);
-  const action = tab === 'diary' ? '写日记' : tab === 'board' ? '写留言' : '记一笔';
+  const action = tab === 'diary' ? '写日记' : tab === 'board' ? '写留言' : tab === 'dream' ? '做个梦' : '记一笔';
 
   function compose(original?: DisplayEntry, parent?: DisplayEntry) {
     const category = original?.category || (tab === 'life' ? (filter as LifeCategory || 'daily') : tab);
@@ -154,11 +154,20 @@ function LifeEntries({ scope, persona, tab }: { scope: string; persona: PersonaO
     </>;
   }
 
+  async function dreamNow() {
+    setBusy(true); setFormError('');
+    try { await dream(persona.id); setRevision(count => count + 1); }
+    catch (reason) { setFormError(reason instanceof Error ? reason.message : '做梦失败，请稍后再试。'); }
+    finally { if (mounted.current) setBusy(false); }
+  }
+
   return <section aria-label={tabs[tab]}>
     <details className="life-access"><summary>人格怎样读写生活簿？</summary><p>在「更多 → 人格、世界书与记忆 → 编辑人格 → 工具与 MCP」勾选 <code>life_read</code> 允许读取、<code>life_write</code> 允许写入。读取还需要每条记录单独授权，本机日记仅供自己阅读。</p></details>
-    <div className="context-toolbar"><button type="button" className="primary-button" disabled={busy || (tab === 'diary' ? !remote && !local : !remote)} onClick={() => compose()}><Icon name="plus" size={17} />{action}</button>
+    <div className="context-toolbar"><button type="button" className="primary-button" disabled={busy || (tab === 'diary' ? !remote && !local : !remote)} onClick={() => tab === 'dream' ? void dreamNow() : compose()}><Icon name="plus" size={17} />{busy && tab === 'dream' ? '正在做梦…' : action}</button>
       <button type="button" className="text-button" disabled={loading || busy} onClick={() => setRevision(count => count + 1)}>刷新</button></div>
-    {tab !== 'board' && <label className="dialog-field">{tab === 'diary' ? '作者' : '记录类型'}<select value={filter} onChange={event => setFilter(event.target.value)}>
+    {tab === 'dream' && <p className="field-help">人格会用自己的默认模型，根据最近的聊天和记忆做一个梦，写进这里。梦是这一段提示词让模型生成的，人格设定本身不会被改动。</p>}
+    {formError && !draft && <p className="context-notice" role="alert">{formError}</p>}
+    {tab !== 'board' && tab !== 'dream' && <label className="dialog-field">{tab === 'diary' ? '作者' : '记录类型'}<select value={filter} onChange={event => setFilter(event.target.value)}>
       <option value="">全部</option>{tab === 'diary' ? <><option value="user">我写的</option><option value="ai">AI 写的</option></> :
         lifeCategories.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
     </select></label>}

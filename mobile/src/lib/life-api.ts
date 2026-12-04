@@ -1,6 +1,6 @@
 import { chatRequest } from './api';
 
-export type LifeCategory = 'board' | 'diary' | 'expense' | 'diet' | 'cycle' | 'daily' | 'memo' | 'anniversary';
+export type LifeCategory = 'board' | 'diary' | 'expense' | 'diet' | 'cycle' | 'daily' | 'memo' | 'anniversary' | 'dream';
 export type LifeWrite = { category: LifeCategory; text: string; ai_visible: boolean; day: string; parent_id: string | null };
 export type LifeEntry = LifeWrite & { id: string; author: 'user' | 'ai'; created_at: string };
 type LifeUpdate = Partial<Pick<LifeWrite, 'text' | 'day' | 'ai_visible'>>;
@@ -24,4 +24,8 @@ export function updateLifeEntry(persona: string, id: string, value: LifeUpdate):
 
 export async function deleteLifeEntry(persona: string, id: string): Promise<void> {
   await chatRequest(entriesPath(persona, id), { method: 'DELETE' });
+}
+
+export function dream(persona: string): Promise<LifeEntry> {
+  return chatRequest('/tillith/life/' + encodeURIComponent(persona) + '/dream', { method: 'POST' });
 }
