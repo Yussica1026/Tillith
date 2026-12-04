@@ -13,7 +13,6 @@ const TABLE_LABELS: Record<string, string> = {
 export function BackupImportDialog({ onClose, onImported }: { onClose: () => void; onImported: () => void }) {
   const [filename, setFilename] = useState('');
   const [check, setCheck] = useState<BackupCheck>();
-  const [everything, setEverything] = useState(false);
   const [pending, setPending] = useState('');
   const [error, setError] = useState('');
   const [result, setResult] = useState<BackupResult>();
@@ -48,7 +47,7 @@ export function BackupImportDialog({ onClose, onImported }: { onClose: () => voi
     if (busy || !check?.can_import) return;
     setError(''); setPending('正在保存导入前的快照…');
     try {
-      const imported = await importBackup(filename, everything ? 'all' : 'data', message => { if (active.current) setPending(message); });
+      const imported = await importBackup(filename, message => { if (active.current) setPending(message); });
       if (active.current) { setResult(imported); onImported(); }
     } catch (reason) {
       if (active.current) setError(safeError(reason));
@@ -66,7 +65,7 @@ export function BackupImportDialog({ onClose, onImported }: { onClose: () => voi
     {!result && <>
       <p className="dialog-description">选择 AstrBot 管理后台导出的 ZIP，先看里面有什么，再合并进当前核心。已有的数据不会被覆盖，导入前会自动存一份快照。</p>
       <label className="dialog-field">选择备份文件<input type="file" accept=".zip,application/zip" disabled={busy} onChange={event => void readFile(event)} /></label>
-      <p className="field-help">管理密钥需要 system 权限。只能导入同一大版本、且不比当前核心新的备份。</p>
+      <p className="field-help">管理密钥需要 data 权限。只能导入同一大版本、且不比当前核心新的备份。</p>
     </>}
     {pending && <p className="field-help" role="status">{pending}</p>}
     {check && !result && <section>
@@ -80,9 +79,8 @@ export function BackupImportDialog({ onClose, onImported }: { onClose: () => voi
         <li>附件 {preview.attachments} 个</li>
       </ul>}
       {messages.some(([platform]) => platform !== 'webchat') && <p className="field-help">QQ、微信等平台的聊天会一起导入，但只在管理后台的对话记录里看得到，不会出现在这里的会话列表。</p>}
-      {(preview?.knowledge_bases.length ?? 0) > 0 && !everything && <p className="field-help">知识库用的向量模型不会跟着导入，导入后要在管理后台给它重新选一个向量模型。</p>}
-      <label className="toggle-field"><input type="checkbox" checked={everything} disabled={busy} onChange={event => setEverything(event.target.checked)} /><span>同时导入模型线路、平台设置、插件和 MCP</span></label>
-      <p className="field-help">{everything ? '会把备份里的模型线路和平台一起合进来，里面可能带着别人的 API Key；插件文件也会复制过来。已有的同名设置保持不变。' : `默认只导入人格、聊天、知识库和附件。${preview?.api_keys ? `备份里的 ${preview.api_keys} 个访问密钥、` : ''}${preview?.cron_jobs ? `${preview.cron_jobs} 个定时任务、` : ''}模型线路、插件和 MCP 都不会导入。`}</p>
+      {(preview?.knowledge_bases.length ?? 0) > 0 && <p className="field-help">知识库用的向量模型不会跟着导入，导入后要在管理后台给它重新选一个向量模型。</p>}
+      <p className="field-help">{`只导入人格、聊天、知识库和附件。${preview?.api_keys ? `备份里的 ${preview.api_keys} 个访问密钥、` : ''}${preview?.cron_jobs ? `${preview.cron_jobs} 个定时任务、` : ''}模型线路、平台设置、插件和 MCP 都不会导入；需要的话请在管理后台的备份页面整包导入。`}</p>
       <div className="dialog-actions"><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>取消</button><button type="button" className="primary-button" disabled={busy || !check.can_import} onClick={() => void runImport()}>{busy ? '正在导入…' : '合并导入'}</button></div>
     </section>}
     {result && <section>

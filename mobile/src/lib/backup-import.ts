@@ -37,8 +37,9 @@ export function checkBackup(filename: string): Promise<BackupCheck> {
   return managementRequest(`/backups/${encodeURIComponent(filename)}/check`, { method: 'POST' });
 }
 
-export async function importBackup(filename: string, content: 'all' | 'data', onProgress: (message: string) => void): Promise<BackupResult> {
-  const { task_id } = await managementRequest(`/backups/${encodeURIComponent(filename)}/import`, { method: 'POST', body: JSON.stringify({ confirmed: true, mode: 'merge', content }) });
+// Data keys may only merge in personas, chats, knowledge bases and attachments.
+export async function importBackup(filename: string, onProgress: (message: string) => void): Promise<BackupResult> {
+  const { task_id } = await managementRequest(`/backups/${encodeURIComponent(filename)}/import`, { method: 'POST', body: JSON.stringify({ confirmed: true, mode: 'merge', content: 'data' }) });
   for (;;) {
     await new Promise(resolve => window.setTimeout(resolve, 1500));
     const task: BackupTask = await managementRequest(`/backups/tasks/${encodeURIComponent(task_id)}`);

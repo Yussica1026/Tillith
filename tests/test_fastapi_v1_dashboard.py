@@ -5102,3 +5102,36 @@ async def test_session_auth_rejects_scoped_asset_token(asgi_client, asgi_app):
         asgi_app.state.services.backups.prepare_download(
             filename="sample.zip", token=asset_token, jwt_secret=JWT_SECRET
         )
+
+
+@pytest.mark.asyncio
+async def test_v1_data_key_may_only_merge_data_only_backups(
+    asgi_client: httpx.AsyncClient,
+    fake_db: FakeDb,
+):
+    raw_key = "abk_fastapi_v1_backup_data"
+    fake_db.add_api_key(raw_key, scopes=["data"])
+    headers = {"X-API-Key": raw_key}
+    url = "/api/v1/backups/missing.zip/import"
+
+    full = await asgi_client.post(
+        url, headers=headers, json={"confirmed": True, "mode": "merge"}
+    )
+    replace = await asgi_client.post(
+        url,
+        headers=headers,
+        json={"confirmed": True, "mode": "replace", "content": "data"},
+    )
+    data_only = await asgi_client.post(
+        url,
+        headers=headers,
+        json={"confirmed": True, "mode": "merge", "content": "data"},
+    )
+    check = await asgi_client.post("/api/v1/backups/missing.zip/check", headers=headers)
+
+    assert full.status_code == 403
+    assert replace.status_code == 403
+    assert data_only.status_code == 200
+    assert "不存在" in data_only.json()["message"]
+    assert check.status_code == 200
+    assert "不存在" in check.json()["message"]
