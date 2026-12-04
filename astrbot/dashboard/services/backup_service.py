@@ -4,7 +4,6 @@ import asyncio
 import json
 import os
 import re
-import time
 import traceback
 import uuid
 import zipfile
@@ -18,6 +17,7 @@ import jwt
 from astrbot.core import logger
 from astrbot.core.backup.exporter import AstrBotExporter
 from astrbot.core.backup.importer import AstrBotImporter
+from astrbot.core.backup.snapshots import take_snapshot
 from astrbot.core.core_lifecycle import AstrBotCoreLifecycle
 from astrbot.core.db import BaseDatabase
 from astrbot.core.utils.astrbot_path import (
@@ -63,10 +63,6 @@ def generate_unique_filename(original_filename: str) -> str:
     name, ext = os.path.splitext(original_filename)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     return f"{name}_{timestamp}{ext}"
-
-
-# Newest automatic snapshots to keep, besides one older than a week and one older than a month.
-SNAPSHOT_KEEP = 5
 
 
 class BackupService:
@@ -475,44 +471,14 @@ class BackupService:
         }
 
     async def snapshot(self, reason: str) -> str:
-        """Save a full backup before a risky change and prune older snapshots.
-
-        Keeps the newest ``SNAPSHOT_KEEP`` snapshots plus the newest one older
-        than a week and the newest one older than a month, so a bad import can
-        be rolled back from the normal backup list.
-
-        Args:
-            reason: Short ASCII label written into the file name.
-
-        Returns:
-            The snapshot file name inside the backup directory.
-        """
-        exporter = AstrBotExporter(
-            main_db=self.db,
-            kb_manager=getattr(self.core_lifecycle, "kb_manager", None),
+        """Save a full snapshot into the backup directory; see ``take_snapshot``."""
+        return await take_snapshot(
+            self.db,
+            getattr(self.core_lifecycle, "kb_manager", None),
+            reason,
+            backup_dir=self.backup_dir,
             config_path=os.path.join(self.data_dir, "cmd_config.json"),
         )
-        path = Path(await exporter.export_all(output_dir=self.backup_dir))
-        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        path = path.rename(path.with_name(f"snapshot_{reason}_{stamp}.zip"))
-        snapshots = sorted(
-            Path(self.backup_dir).glob("snapshot_*.zip"),
-            key=lambda item: item.stat().st_mtime,
-            reverse=True,
-        )
-        now = time.time()
-        keep = set(snapshots[:SNAPSHOT_KEEP])
-        for days in (7, 30):
-            older = [
-                item for item in snapshots if now - item.stat().st_mtime >= days * 86400
-            ]
-            if older:
-                keep.add(older[0])
-        for item in snapshots:
-            if item not in keep:
-                item.unlink(missing_ok=True)
-        logger.info(f"已保存快照 {path.name}")
-        return path.name
 
     async def background_import_task(
         self, task_id: str, zip_path: str, mode: str = "replace"

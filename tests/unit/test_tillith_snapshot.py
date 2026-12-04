@@ -6,8 +6,9 @@ from types import SimpleNamespace
 
 import pytest
 
-import astrbot.dashboard.services.backup_service as backup_module
-from astrbot.dashboard.services.backup_service import SNAPSHOT_KEEP, BackupService
+import astrbot.core.backup.snapshots as snapshot_module
+from astrbot.core.backup.snapshots import SNAPSHOT_KEEP, snapshot_age
+from astrbot.dashboard.services.backup_service import BackupService
 
 
 @pytest.mark.asyncio
@@ -22,11 +23,12 @@ async def test_snapshot_keeps_newest_plus_one_week_and_one_month_old(tmp_path, m
                 file.write(b"synthetic")
             return path
 
-    monkeypatch.setattr(backup_module, "AstrBotExporter", FakeExporter)
+    monkeypatch.setattr(snapshot_module, "AstrBotExporter", FakeExporter)
     service = BackupService(None, SimpleNamespace(astrbot_config={}))
     service.backup_dir = str(tmp_path)
     service.data_dir = str(tmp_path)
 
+    assert snapshot_age(str(tmp_path)) is None
     now = time.time()
     ages = {"recent": [1, 2, 3, 4, 5, 6], "week": [8, 9], "month": [31, 40]}
     for group, days in ages.items():
@@ -48,3 +50,4 @@ async def test_snapshot_keeps_newest_plus_one_week_and_one_month_old(tmp_path, m
     assert "snapshot_recent_6.zip" not in left
     # Backups the user made by hand are never pruned.
     assert other.exists()
+    assert snapshot_age(str(tmp_path)) < 60

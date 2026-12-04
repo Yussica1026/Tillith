@@ -1,13 +1,15 @@
 """Inject explicitly enabled personal context using the standard request hook."""
 
+import asyncio
 import json
 
 from sqlalchemy import select
 
-from astrbot.api import star
+from astrbot.api import logger, star
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.provider import ProviderRequest
 from astrbot.core.provider.provider import EmbeddingProvider
+from astrbot.core.backup.snapshots import DAY, snapshot_age, take_snapshot
 from astrbot.core.db.po import PlatformMessageHistory
 from astrbot.core.platform.sources.webchat.webchat_queue_mgr import webchat_queue_mgr
 from astrbot.dashboard.responses import ApiError
@@ -22,6 +24,27 @@ class Main(star.Star):
     def __init__(self, context: star.Context):
         super().__init__(context)
         self.service = get_context_service(context.get_db())
+        self.snapshot_task = None
+
+    async def initialize(self):
+        async def daily_snapshots():
+            # Check hourly; snapshot when the newest one is a day old or missing.
+            while True:
+                try:
+                    age = snapshot_age()
+                    if age is None or age >= DAY:
+                        await take_snapshot(
+                            self.context.get_db(), self.context.kb_manager, "daily"
+                        )
+                except Exception as exc:
+                    logger.warning(f"每日快照失败: {exc}")
+                await asyncio.sleep(3600)
+
+        self.snapshot_task = asyncio.create_task(daily_snapshots())
+
+    async def terminate(self):
+        if self.snapshot_task:
+            self.snapshot_task.cancel()
 
     async def identity(self, event):
         """Resolve only a genuine owned webchat session, never model-provided identity."""
