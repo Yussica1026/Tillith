@@ -327,13 +327,17 @@ class LifeService:
         await context.ensure_schema()
         async with self.db.engine.connect() as conn:
             sessions = (
-                await conn.execute(
-                    select(bindings.c.session_id).where(
-                        bindings.c.creator == owner,
-                        bindings.c.persona_id == persona_id,
+                (
+                    await conn.execute(
+                        select(bindings.c.session_id).where(
+                            bindings.c.creator == owner,
+                            bindings.c.persona_id == persona_id,
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             rows = (
                 (
                     await conn.execute(

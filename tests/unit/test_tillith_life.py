@@ -236,10 +236,13 @@ async def test_dream_uses_bound_chats_memories_and_persona_prompt(fixture):
         )
     # Chats from another owner's or unbound session never reach the dream.
     await db.insert_platform_message_history(
-        "webchat", "foreign", {"type": "user", "message": [{"type": "plain", "text": "Foreign secret"}]}
+        "webchat",
+        "foreign",
+        {"type": "user", "message": [{"type": "plain", "text": "Foreign secret"}]},
     )
     await get_context_service(db).save_memory(
-        owner, {"persona_id": "team/a", "type": "note", "text": "Synthetic memory of rain"}
+        owner,
+        {"persona_id": "team/a", "type": "note", "text": "Synthetic memory of rain"},
     )
 
     entry = await service.dream(owner, "team/a", generate)
@@ -248,7 +251,10 @@ async def test_dream_uses_bound_chats_memories_and_persona_prompt(fixture):
     assert "User: Synthetic lantern talk" in prompt and "You: Synthetic reply" in prompt
     assert "Synthetic memory of rain" in prompt and "Foreign secret" not in prompt
     assert entry["category"] == "dream" and entry["author"] == "ai"
-    assert entry["ai_visible"] is True and entry["text"] == "A synthetic dream about lanterns."
+    assert (
+        entry["ai_visible"] is True
+        and entry["text"] == "A synthetic dream about lanterns."
+    )
 
     async def silent(system_prompt, prompt):
         return ""

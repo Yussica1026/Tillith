@@ -12,7 +12,9 @@ from astrbot.dashboard.services.backup_service import BackupService
 
 
 @pytest.mark.asyncio
-async def test_snapshot_keeps_newest_plus_one_week_and_one_month_old(tmp_path, monkeypatch):
+async def test_snapshot_keeps_newest_plus_one_week_and_one_month_old(
+    tmp_path, monkeypatch
+):
     class FakeExporter:
         def __init__(self, **_):
             pass

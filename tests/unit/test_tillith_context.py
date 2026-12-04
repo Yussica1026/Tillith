@@ -345,16 +345,43 @@ async def test_preferences_store_memory_embedding_choice(service):
 @pytest.mark.asyncio
 async def test_memory_import_skips_sources_already_imported(service):
     items = [
-        {"type": "topic", "text": "Synthetic memory one", "starred": False, "source": "/topics/one.md"},
-        {"type": "profile", "text": "Synthetic memory two", "starred": True, "source": "/profile.md"},
-        {"type": "note", "text": "Synthetic memory without source", "starred": False, "source": None},
+        {
+            "type": "topic",
+            "text": "Synthetic memory one",
+            "starred": False,
+            "source": "/topics/one.md",
+        },
+        {
+            "type": "profile",
+            "text": "Synthetic memory two",
+            "starred": True,
+            "source": "/profile.md",
+        },
+        {
+            "type": "note",
+            "text": "Synthetic memory without source",
+            "starred": False,
+            "source": None,
+        },
     ]
-    assert await service.import_memories("owner", "synthetic-a", items) == {"imported": 3, "skipped": 0}
+    assert await service.import_memories("owner", "synthetic-a", items) == {
+        "imported": 3,
+        "skipped": 0,
+    }
     # Labelled sources are recognised again; unlabelled ones cannot be and are added.
-    assert await service.import_memories("owner", "synthetic-a", items) == {"imported": 1, "skipped": 2}
+    assert await service.import_memories("owner", "synthetic-a", items) == {
+        "imported": 1,
+        "skipped": 2,
+    }
     # Repeats are tracked per persona and per owner.
-    assert await service.import_memories("owner", "synthetic-b", items[:1]) == {"imported": 1, "skipped": 0}
-    assert await service.import_memories("other", "synthetic-a", items[:1]) == {"imported": 1, "skipped": 0}
+    assert await service.import_memories("owner", "synthetic-b", items[:1]) == {
+        "imported": 1,
+        "skipped": 0,
+    }
+    assert await service.import_memories("other", "synthetic-a", items[:1]) == {
+        "imported": 1,
+        "skipped": 0,
+    }
     stored = await service.list_memories("owner", "synthetic-a")
     assert len(stored) == 4
     assert stored[0]["starred"] and stored[0]["type"] == "profile"
@@ -427,7 +454,9 @@ async def test_consolidate_adds_new_memories_and_skips_duplicates(service):
     )
     for kind, text in (("user", "I am going to the sea soon"), ("bot", "Have fun")):
         await db.insert_platform_message_history(
-            "webchat", "session", {"type": kind, "message": [{"type": "plain", "text": text}]}
+            "webchat",
+            "session",
+            {"type": kind, "message": [{"type": "plain", "text": text}]},
         )
 
     result = await service.consolidate("owner", "session", generate)
@@ -444,9 +473,13 @@ async def test_consolidate_adds_new_memories_and_skips_duplicates(service):
     assert len(prompts) == 1
 
     await db.insert_platform_message_history(
-        "webchat", "session", {"type": "user", "message": [{"type": "plain", "text": "One more"}]}
+        "webchat",
+        "session",
+        {"type": "user", "message": [{"type": "plain", "text": "One more"}]},
     )
-    assert (await service.consolidate("owner", "session", generate, minimum=5))["scanned"] == 0
+    assert (await service.consolidate("owner", "session", generate, minimum=5))[
+        "scanned"
+    ] == 0
 
     async def garbage(prompt):
         return "not json"

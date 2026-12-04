@@ -84,8 +84,10 @@ async def dream(
     provider = None
     if settings.get("default_provider_id"):
         provider = await manager.get_provider_by_id(settings["default_provider_id"])
-    provider = provider or manager.curr_provider_inst or next(
-        iter(manager.provider_insts), None
+    provider = (
+        provider
+        or manager.curr_provider_inst
+        or next(iter(manager.provider_insts), None)
     )
     if provider is None or not hasattr(provider, "text_chat"):
         raise ApiError("No chat model is configured", 409)
