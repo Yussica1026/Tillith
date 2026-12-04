@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import Integer, delete
+from sqlalchemy import JSON, Integer, UniqueConstraint, and_, delete, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from astrbot.core import logger
@@ -701,7 +701,19 @@ class AstrBotImporter:
         return values
 
     async def _merge_rows(self, session, model_class: type, rows: list[dict]) -> int:
-        """Insert rows, skipping any that collide with existing unique keys."""
+        """Insert rows, skipping any that collide with existing unique keys.
+
+        A table with no unique key besides its numeric id (chat messages) cannot
+        rely on conflicts, so a row is skipped when one already exists with the
+        same values in the non-JSON columns the backup row carries, timestamps
+        included.
+        """
+        table = model_class.__table__
+        keyless = not (
+            any(isinstance(c, UniqueConstraint) for c in table.constraints)
+            or any(index.unique for index in table.indexes)
+            or any(column.unique for column in table.columns)
+        )
         count = 0
         for row in rows:
             try:
@@ -709,6 +721,20 @@ class AstrBotImporter:
                 values = self._merge_values(model_class, row)
                 if not values:
                     continue
+                if keyless:
+                    match = [
+                        table.c[name].is_(None)
+                        if value is None
+                        else table.c[name] == value
+                        for name, value in values.items()
+                        if name in row and not isinstance(table.c[name].type, JSON)
+                    ]
+                    if match:
+                        found = await session.execute(
+                            select(1).select_from(table).where(and_(*match)).limit(1)
+                        )
+                        if found.first():
+                            continue
                 inserted = await session.execute(
                     sqlite_insert(model_class.__table__)
                     .values(**values)

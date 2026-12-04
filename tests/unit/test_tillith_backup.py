@@ -143,8 +143,20 @@ async def test_data_only_import_leaves_keys_settings_and_plugins(
         {
             "personas": [{"id": 1, "persona_id": "dad", "system_prompt": "Hi"}],
             "platform_message_history": [
-                {"id": 1, "platform_id": "qq", "user_id": "u", "content": {}},
-                {"id": 2, "platform_id": "qq", "user_id": "u", "content": {}},
+                {
+                    "id": 1,
+                    "platform_id": "qq",
+                    "user_id": "u",
+                    "content": {"text": "hi"},
+                    "created_at": "2026-01-01T00:00:00+00:00",
+                },
+                {
+                    "id": 2,
+                    "platform_id": "qq",
+                    "user_id": "u",
+                    "content": {"text": "hello"},
+                    "created_at": "2026-01-01T00:00:05+00:00",
+                },
             ],
             "api_keys": [{"id": 1, "name": "theirs"}],
             "cron_jobs": [{"id": 1}],
@@ -170,3 +182,7 @@ async def test_data_only_import_leaves_keys_settings_and_plugins(
     assert "cron_jobs" not in result.imported_tables
     assert json.loads(config_path.read_text())["provider"] == []
     assert not (plugins / "theirs").exists()
+
+    again = await importer.import_all(str(backup), mode="merge", content="data")
+    assert again.success, again.errors
+    assert again.imported_tables["platform_message_history"] == 0

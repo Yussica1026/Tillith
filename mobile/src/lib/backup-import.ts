@@ -40,9 +40,20 @@ export function checkBackup(filename: string): Promise<BackupCheck> {
 // Data keys may only merge in personas, chats, knowledge bases and attachments.
 export async function importBackup(filename: string, onProgress: (message: string) => void): Promise<BackupResult> {
   const { task_id } = await managementRequest(`/backups/${encodeURIComponent(filename)}/import`, { method: 'POST', body: JSON.stringify({ confirmed: true, mode: 'merge', content: 'data' }) });
-  for (;;) {
+  // The core can be too busy to answer while it snapshots and imports, so a few
+  // missed checks in a row are tolerated before giving up.
+  for (let missed = 0; ;) {
     await new Promise(resolve => window.setTimeout(resolve, 1500));
-    const task: BackupTask = await managementRequest(`/backups/tasks/${encodeURIComponent(task_id)}`);
+    let task: BackupTask;
+    try {
+      task = await managementRequest(`/backups/tasks/${encodeURIComponent(task_id)}`);
+      missed = 0;
+    } catch (reason) {
+      // Only network failures are retried; real errors from the core surface at once.
+      if (!(reason instanceof Error) || !reason.message.startsWith('管理连接中断')) throw reason;
+      if (++missed < 8) { onProgress('核心正忙，正在等它回应…'); continue; }
+      throw new Error('一直没等到核心回应。导入可能还在后台进行，请过一会儿刷新会话列表查看，先不要重复导入。');
+    }
     if (task.status === 'completed' && task.result) return task.result;
     if (task.status === 'failed') throw new Error(task.error || '导入没有完成，请查看核心日志。');
     if (task.progress?.message) onProgress(task.progress.message);
