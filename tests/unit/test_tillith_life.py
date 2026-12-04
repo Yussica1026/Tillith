@@ -192,6 +192,7 @@ async def test_records_do_not_reappear_after_persona_recreation(fixture):
     assert await service.list_entries(owner, "b") == []
 
 
+@pytest.mark.asyncio
 async def test_persona_tool_selections_follow_renamed_tools(fixture):
     from astrbot.core.persona_mgr import PersonaManager
     from astrbot.dashboard.services.tillith_life import rename_persona_tools

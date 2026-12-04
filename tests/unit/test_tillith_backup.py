@@ -27,6 +27,7 @@ async def db(tmp_path):
     await database.engine.dispose()
 
 
+@pytest.mark.asyncio
 async def test_tillith_tables_round_trip_without_vector_cache(db, tmp_path):
     service = get_context_service(db)
     memory = await service.save_memory("owner", {"persona_id": "kept", "text": "rain"})
@@ -59,6 +60,7 @@ def write_backup(path, main_db, *, version=VERSION, config=None, files=None):
         zf.writestr("manifest.json", json.dumps(manifest))
 
 
+@pytest.mark.asyncio
 async def test_merge_import_keeps_existing_and_adds_older_backup(db, tmp_path, monkeypatch):
     plugins = tmp_path / "plugins"
     (plugins / "mine").mkdir(parents=True)
@@ -109,6 +111,7 @@ def test_version_rule_accepts_older_backups_only(db):
     assert importer._check_version_compatibility("3.5.0")["can_import"] is False
 
 
+@pytest.mark.asyncio
 async def test_unknown_import_mode_is_refused(db, tmp_path):
     backup = tmp_path / "any.zip"
     write_backup(backup, {})
