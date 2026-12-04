@@ -26,7 +26,6 @@ from astrbot.core.utils.datetime_utils import to_utc_isoformat
 from astrbot.dashboard.responses import ApiError
 from astrbot.dashboard.services.tillith_context import get_context_service
 
-
 favorites = Table(
     "tillith_favorites",
     MetaData(),

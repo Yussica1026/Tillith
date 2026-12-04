@@ -4448,8 +4448,12 @@ async def test_diagnostic_export_time_range_filters_logs_and_persisted_traces(
     service.log_broker.publish({"time": base, "data": "outside-before"})
     service.log_broker.publish({"time": base + 1, "data": "selected memory log"})
     service.log_broker.publish({"time": base + 3, "data": "outside-after"})
-    service.log_broker.log_cache.append({"type": "trace", "time": base, "data": "outside"})
-    service.log_broker.log_cache.append({"type": "trace", "time": base + 1, "data": "selected"})
+    service.log_broker.log_cache.append(
+        {"type": "trace", "time": base, "data": "outside"}
+    )
+    service.log_broker.log_cache.append(
+        {"type": "trace", "time": base + 1, "data": "selected"}
+    )
     path = logs_dir / "traces.db"
     service.config["trace_db_path"] = str(path)
     store = TraceStore(path, {"trace_db_max_mb": 8})
@@ -4479,19 +4483,36 @@ async def test_diagnostic_export_time_range_filters_logs_and_persisted_traces(
         response = await asgi_client.get(
             "/api/v1/logs/export",
             headers=_jwt_headers(),
-            params={"redact": str(redact).lower(), "start_time": base + 1, "end_time": base + 2},
+            params={
+                "redact": str(redact).lower(),
+                "start_time": base + 1,
+                "end_time": base + 2,
+            },
         )
         assert response.status_code == 200
         with zipfile.ZipFile(io.BytesIO(response.content)) as archive:
             disk_log = archive.read("logs/astrbot.log").decode()
             assert disk_log == (
-                selected.replace("private-range-value", "[REDACTED]") if redact else selected
+                selected.replace("private-range-value", "[REDACTED]")
+                if redact
+                else selected
             )
             assert archive.read("logs/undated.log") == b""
-            assert archive.read("logs/astrbot.in-memory.log") == b"selected memory log\n"
-            assert json.loads(archive.read("traces/history.in-memory.jsonl"))["data"] == "selected"
-            history = [json.loads(line) for line in archive.read("traces/history.jsonl").splitlines()]
-            assert [item["trace"]["trace_id"] for item in history] == [f"{3:032x}", f"{2:032x}"]
+            assert (
+                archive.read("logs/astrbot.in-memory.log") == b"selected memory log\n"
+            )
+            assert (
+                json.loads(archive.read("traces/history.in-memory.jsonl"))["data"]
+                == "selected"
+            )
+            history = [
+                json.loads(line)
+                for line in archive.read("traces/history.jsonl").splitlines()
+            ]
+            assert [item["trace"]["trace_id"] for item in history] == [
+                f"{3:032x}",
+                f"{2:032x}",
+            ]
             assert "config.json" in archive.namelist()
             assert "environment.json" in archive.namelist()
             manifest = json.loads(archive.read("manifest.json"))
@@ -4516,7 +4537,9 @@ async def test_diagnostic_export_time_range_filters_logs_and_persisted_traces(
         ({"end_time": "invalid"}, 422),
     ],
 )
-async def test_diagnostic_export_rejects_invalid_time_ranges(asgi_client, params, status):
+async def test_diagnostic_export_rejects_invalid_time_ranges(
+    asgi_client, params, status
+):
     response = await asgi_client.get(
         "/api/v1/logs/export", headers=_jwt_headers(), params=params
     )
@@ -4600,9 +4623,13 @@ async def test_v1_log_export_keeps_archive_names_unique(
     monkeypatch.setenv("ASTRBOT_ROOT", str(tmp_path))
     data_dir = tmp_path / "data"
     (data_dir / "logs").mkdir(parents=True)
-    (data_dir / "logs" / "astrbot.in-memory.log").write_text("file log", encoding="utf-8")
+    (data_dir / "logs" / "astrbot.in-memory.log").write_text(
+        "file log", encoding="utf-8"
+    )
     (data_dir / "traces").mkdir()
-    (data_dir / "traces" / "history.in-memory.jsonl").write_text("file trace", encoding="utf-8")
+    (data_dir / "traces" / "history.in-memory.jsonl").write_text(
+        "file trace", encoding="utf-8"
+    )
     (data_dir / "manifest.json").write_text("trace log", encoding="utf-8")
     service = asgi_app.state.services.logs
     service.config["log_file_path"] = "manifest.json"
@@ -4747,7 +4774,9 @@ async def test_diagnostic_export_respects_redaction_for_every_section(
     )
     (logs / "astrbot.1.log").write_text(plugin_secret, encoding="utf-8")
     (logs / "binary.log").write_bytes(b"\x00binary-private-data")
-    service.log_broker.publish({"time": 1, "level": "INFO", "data": f"{secret} peer=8.8.8.8"})
+    service.log_broker.publish(
+        {"time": 1, "level": "INFO", "data": f"{secret} peer=8.8.8.8"}
+    )
     service.log_broker.publish(
         {"type": "trace", "time": 2, "fields": {"api_key": secret, "enabled": True}}
     )
@@ -4761,7 +4790,14 @@ async def test_diagnostic_export_respects_redaction_for_every_section(
             return {
                 "trace": {"trace_id": "a" * 32},
                 "spans": [
-                    {"attributes": {"api_key": trace_secret, "message": plugin_secret, "peer": "::ffff:8.8.8.8", "ipv6": "2606:4700:4700:0:0:0:0:1111"}}
+                    {
+                        "attributes": {
+                            "api_key": trace_secret,
+                            "message": plugin_secret,
+                            "peer": "::ffff:8.8.8.8",
+                            "ipv6": "2606:4700:4700:0:0:0:0:1111",
+                        }
+                    }
                 ],
             }
 
@@ -4794,13 +4830,23 @@ async def test_diagnostic_export_respects_redaction_for_every_section(
             assert (private not in all_text) is redact
         assert "binary-private-data" not in all_text
         if not redact:
-            assert archive.read("logs/astrbot.log") == (logs / "astrbot.log").read_bytes()
+            assert (
+                archive.read("logs/astrbot.log") == (logs / "astrbot.log").read_bytes()
+            )
         exported = json.loads(archive.read("config.json"))["profiles"]["default"]
         if redact:
-            assert exported["diagnostic_network"]["public_endpoint"] == "http://[PUBLIC_IP_1]:8080/v1"
-            assert exported["diagnostic_network"]["public_ipv6"] == "https://[PUBLIC_IP_2]:443/v1"
+            assert (
+                exported["diagnostic_network"]["public_endpoint"]
+                == "http://[PUBLIC_IP_1]:8080/v1"
+            )
+            assert (
+                exported["diagnostic_network"]["public_ipv6"]
+                == "https://[PUBLIC_IP_2]:443/v1"
+            )
             assert b"peer=[PUBLIC_IP_1]" in archive.read("logs/astrbot.in-memory.log")
-            trace = json.loads(archive.read("traces/history.jsonl"))["spans"][0]["attributes"]
+            trace = json.loads(archive.read("traces/history.jsonl"))["spans"][0][
+                "attributes"
+            ]
             assert trace["peer"] == "[PUBLIC_IP_1]"
             assert trace["ipv6"] == "[PUBLIC_IP_2]"
             assert "8.8.8.8" not in all_text
@@ -4808,11 +4854,16 @@ async def test_diagnostic_export_respects_redaction_for_every_section(
         else:
             assert exported["diagnostic_network"] == config["diagnostic_network"]
             assert "::ffff:8.8.8.8" in all_text
-        assert exported["diagnostic_network"]["local_endpoint"] == "http://192.168.1.2:6185/health"
+        assert (
+            exported["diagnostic_network"]["local_endpoint"]
+            == "http://192.168.1.2:6185/health"
+        )
         assert exported["dashboard"]["password_storage_upgraded"] is True
         assert exported["dashboard"]["password_change_required"] is False
         assert exported["max_tokens"] == 4096
-        assert exported["provider_sources"][0]["key"] == ["[REDACTED]" if redact else secret]
+        assert exported["provider_sources"][0]["key"] == [
+            "[REDACTED]" if redact else secret
+        ]
         assert json.loads(archive.read("plugins.json"))["plugins"][0]["enabled"] is True
         manifest = json.loads(archive.read("manifest.json"))
         assert manifest["trace_history"]["count"] == 1

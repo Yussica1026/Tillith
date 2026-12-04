@@ -680,7 +680,9 @@ class TillithContextService:
         )
         async with self.db.engine.connect() as conn:
             last = (
-                await conn.execute(select(consolidations.c.last_message_id).where(*scope))
+                await conn.execute(
+                    select(consolidations.c.last_message_id).where(*scope)
+                )
             ).scalar_one_or_none() or 0
             rows = (
                 await conn.execute(
@@ -714,7 +716,10 @@ class TillithContextService:
             prompt = (
                 CONSOLIDATE_PROMPT
                 + "\n\nExisting memories:\n"
-                + ("\n".join(f"- {item['text'][:300]}" for item in existing) or "(none)")
+                + (
+                    "\n".join(f"- {item['text'][:300]}" for item in existing)
+                    or "(none)"
+                )
                 + "\n\nConversation:\n"
                 + "\n".join(lines)
             )
@@ -734,11 +739,20 @@ class TillithContextService:
                     for other in existing + added
                 ):
                     continue
-                kind = item.get("type") if item.get("type") in CONSOLIDATE_TYPES else "note"
+                kind = (
+                    item.get("type")
+                    if item.get("type") in CONSOLIDATE_TYPES
+                    else "note"
+                )
                 added.append(
                     await self.save_memory(
                         owner,
-                        {"persona_id": persona_id, "type": kind, "text": text, "auto": True},
+                        {
+                            "persona_id": persona_id,
+                            "type": kind,
+                            "text": text,
+                            "auto": True,
+                        },
                     )
                 )
         run = {
@@ -756,7 +770,10 @@ class TillithContextService:
                     payload=run,
                 )
                 .on_conflict_do_update(
-                    index_elements=[consolidations.c.session_id, consolidations.c.creator],
+                    index_elements=[
+                        consolidations.c.session_id,
+                        consolidations.c.creator,
+                    ],
                     set_={"last_message_id": rows[-1].id, "payload": run},
                 )
             )
@@ -934,7 +951,9 @@ class TillithContextService:
                 .all()
             )
 
-    async def inject(self, owner, session_id, run_id, checkpoint_id, req, embedder=None):
+    async def inject(
+        self, owner, session_id, run_id, checkpoint_id, req, embedder=None
+    ):
         """Apply activated entries and recalled memories to the real provider request.
 
         Args:

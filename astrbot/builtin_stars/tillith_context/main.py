@@ -8,10 +8,10 @@ from sqlalchemy import select
 from astrbot.api import logger, star
 from astrbot.api.event import AstrMessageEvent, filter
 from astrbot.api.provider import ProviderRequest
-from astrbot.core.provider.provider import EmbeddingProvider
 from astrbot.core.backup.snapshots import DAY, snapshot_age, take_snapshot
 from astrbot.core.db.po import PlatformMessageHistory
 from astrbot.core.platform.sources.webchat.webchat_queue_mgr import webchat_queue_mgr
+from astrbot.core.provider.provider import EmbeddingProvider
 from astrbot.dashboard.responses import ApiError
 from astrbot.dashboard.services.tillith_context import (
     CONSOLIDATE_EVERY,

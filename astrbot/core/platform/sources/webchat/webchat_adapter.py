@@ -102,7 +102,9 @@ class WebChatAdapter(Platform):
             # No active streams to consume this proactive message.
             # Persist directly and return to avoid creating an unused queue.
             try:
-                saved = await self._save_proactive_message(conversation_id, message_chain)
+                saved = await self._save_proactive_message(
+                    conversation_id, message_chain
+                )
             except Exception:
                 saved = False
                 logger.error("[WebChatAdapter] Failed to save proactive message")

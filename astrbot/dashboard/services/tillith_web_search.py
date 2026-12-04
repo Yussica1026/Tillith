@@ -7,7 +7,6 @@ from copy import deepcopy
 
 from astrbot.dashboard.responses import ApiError
 
-
 SEARCH_PROVIDERS = {
     "serpapi": {
         "label": "SerpApi",

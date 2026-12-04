@@ -1142,7 +1142,6 @@ async def _handle_webchat(
         )
 
 
-
 def _apply_sandbox_tools(
     config: MainAgentBuildConfig,
     req: ProviderRequest,
@@ -1935,7 +1934,9 @@ async def build_main_agent(
     if req.func_tool and req.func_tool.tools:
         # Only the two-stage schema needs explaining; full schemas speak for themselves.
         tool_prompt = (
-            "" if config.tool_schema_mode == "full" else TOOL_CALL_PROMPT_SKILLS_LIKE_MODE
+            ""
+            if config.tool_schema_mode == "full"
+            else TOOL_CALL_PROMPT_SKILLS_LIKE_MODE
         )
 
         if config.computer_use_runtime == "local":

@@ -27,7 +27,6 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from astrbot.core.db.po import PlatformMessageHistory, PlatformSession
 
-
 tool_audit = Table(
     "tillith_tool_audit",
     MetaData(),
@@ -115,7 +114,7 @@ def redact_text(value: object) -> str:
     )
     text = re.sub(r"\bsk-[A-Za-z0-9_-]{8,}\b", "[REDACTED]", text)
     text = re.sub(
-        r'''(?i)((?<![a-z0-9_])["']?(?:[a-z0-9_-]*api[_-]?key|access[_-]?token|authorization|cookie|password|secret|token)["']?\s*[:=]\s*)["']?([^\s,;}&"'<>]+)''',
+        r"""(?i)((?<![a-z0-9_])["']?(?:[a-z0-9_-]*api[_-]?key|access[_-]?token|authorization|cookie|password|secret|token)["']?\s*[:=]\s*)["']?([^\s,;}&"'<>]+)""",
         r"\1[REDACTED]",
         text,
     )

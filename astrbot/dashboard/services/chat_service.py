@@ -1171,9 +1171,7 @@ class ChatService:
                         )
                         if pending is not None:
                             try:
-                                await get_tool_audit_service(
-                                    self.db
-                                ).record_completed(
+                                await get_tool_audit_service(self.db).record_completed(
                                     creator=run.username,
                                     session_id=run.session_id,
                                     platform_id=run.platform_history_id,

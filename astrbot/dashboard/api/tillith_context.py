@@ -255,7 +255,9 @@ def embedding_options(request: Request):
             {
                 "id": provider_id,
                 "name": config.get("name") or provider_id,
-                "model": getattr(provider, "model", "") or config.get("embedding_model") or "",
+                "model": getattr(provider, "model", "")
+                or config.get("embedding_model")
+                or "",
             }
         )
     return options
@@ -468,8 +470,10 @@ async def consolidate_memories(
     provider = None
     if settings.get("default_provider_id"):
         provider = await manager.get_provider_by_id(settings["default_provider_id"])
-    provider = provider or manager.curr_provider_inst or next(
-        iter(manager.provider_insts), None
+    provider = (
+        provider
+        or manager.curr_provider_inst
+        or next(iter(manager.provider_insts), None)
     )
     if provider is None or not hasattr(provider, "text_chat"):
         raise ApiError("No chat model is configured", status_code=409)
