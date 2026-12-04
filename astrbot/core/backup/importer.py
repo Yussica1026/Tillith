@@ -40,6 +40,11 @@ from .tillith_tables import ARCHIVE_PATH as TILLITH_ARCHIVE_PATH
 from .tillith_tables import import_tables as import_tillith_tables
 
 IMPORT_MODES = ("replace", "merge")
+# "data" brings over chats, personas, knowledge bases and attachments only.
+# Keys, settings, plugins and scheduled tasks stay behind.
+IMPORT_CONTENTS = ("all", "data")
+DATA_SKIPPED_TABLES = {"api_keys", "command_configs", "command_conflicts", "cron_jobs"}
+DATA_DIRECTORIES = {"webchat"}
 # Merging never restores scratch files or swaps the running instance's own config.
 MERGE_SKIPPED_DIRECTORIES = {"temp"}
 MERGED_CONFIG_LISTS = ("provider_sources", "provider", "platform")
@@ -302,6 +307,43 @@ class AstrBotImporter:
                     "has_config": manifest.get("has_config", False),
                     "directories": manifest.get("directories", []),
                 }
+                # Counts for the import preview; a backup without data just has none.
+                names = zf.namelist()
+                try:
+                    main_data = (
+                        json.loads(zf.read("databases/main_db.json"))
+                        if "databases/main_db.json" in names
+                        else {}
+                    )
+                    kb_data = (
+                        json.loads(zf.read("databases/kb_metadata.json"))
+                        if "databases/kb_metadata.json" in names
+                        else {}
+                    )
+                except json.JSONDecodeError as e:
+                    result.warnings.append(f"读取备份数据失败: {e}")
+                    main_data, kb_data = {}, {}
+                platforms: dict[str, int] = {}
+                for row in main_data.get("platform_message_history", []):
+                    name = str(row.get("platform_id") or "unknown")
+                    platforms[name] = platforms.get(name, 0) + 1
+                result.backup_summary["preview"] = {
+                    "personas": [
+                        str(row.get("persona_id"))
+                        for row in main_data.get("personas", [])
+                        if row.get("persona_id")
+                    ],
+                    "conversations": len(main_data.get("conversations", [])),
+                    "messages": platforms,
+                    "knowledge_bases": [
+                        str(row.get("kb_name") or row.get("kb_id"))
+                        for row in kb_data.get("knowledge_bases", [])
+                    ],
+                    "kb_documents": len(kb_data.get("kb_documents", [])),
+                    "attachments": len(main_data.get("attachments", [])),
+                    "api_keys": len(main_data.get("api_keys", [])),
+                    "cron_jobs": len(main_data.get("cron_jobs", [])),
+                }
 
                 # 检查版本兼容性
                 version_check = self._check_version_compatibility(result.backup_version)
@@ -377,6 +419,7 @@ class AstrBotImporter:
         zip_path: str,
         mode: str = "replace",  # "replace" 清空后导入；"merge" 保留现有数据只添加
         progress_callback: Any | None = None,
+        content: str = "all",
     ) -> ImportResult:
         """从 ZIP 文件导入所有数据
 
@@ -384,6 +427,8 @@ class AstrBotImporter:
             zip_path: ZIP 备份文件路径
             mode: "replace" 清空后导入；"merge" 保留现有数据，只添加备份里没有冲突的内容
             progress_callback: 进度回调函数，接收参数 (stage, current, total, message)
+            content: "all" 导入全部；"data" 只导入聊天、人格、知识库和附件，
+                不带密钥、配置、插件和定时任务，只能和 merge 一起用
 
         Returns:
             ImportResult: 导入结果
@@ -393,6 +438,10 @@ class AstrBotImporter:
         if mode not in IMPORT_MODES:
             result.add_error(f"不支持的导入模式: {mode}")
             return result
+        if content not in IMPORT_CONTENTS or (content == "data" and mode != "merge"):
+            result.add_error(f"不支持的导入内容: {content}")
+            return result
+        data_only = content == "data"
         if not os.path.exists(zip_path):
             result.add_error(f"备份文件不存在: {zip_path}")
             return result
@@ -436,6 +485,12 @@ class AstrBotImporter:
                     if mode == "replace":
                         await self._clear_main_db()
 
+                    if data_only:
+                        main_data = {
+                            name: rows
+                            for name, rows in main_data.items()
+                            if name not in DATA_SKIPPED_TABLES
+                        }
                     imported = await self._import_main_database(main_data, mode)
                     result.imported_tables.update(imported)
                     if TILLITH_ARCHIVE_PATH in zf.namelist():
@@ -483,14 +538,15 @@ class AstrBotImporter:
                 if progress_callback:
                     await progress_callback("config", 0, 100, "正在导入配置文件...")
 
-                if mode == "merge" and "config/cmd_config.json" in zf.namelist():
+                has_config = not data_only and "config/cmd_config.json" in zf.namelist()
+                if mode == "merge" and has_config:
                     try:
                         result.imported_files["config"] = self._merge_config(
                             json.loads(zf.read("config/cmd_config.json"))
                         )
                     except Exception as e:
                         result.add_warning(f"合并配置文件失败: {e}")
-                elif "config/cmd_config.json" in zf.namelist():
+                elif has_config:
                     try:
                         config_content = zf.read("config/cmd_config.json")
                         # 备份现有配置
@@ -504,7 +560,7 @@ class AstrBotImporter:
                     except Exception as e:
                         result.add_warning(f"导入配置文件失败: {e}")
 
-                if "config/mcp_server.json" in zf.namelist():
+                if not data_only and "config/mcp_server.json" in zf.namelist():
                     try:
                         mcp_config_path = (
                             Path(get_astrbot_data_path()) / "mcp_server.json"
@@ -552,7 +608,9 @@ class AstrBotImporter:
                         "directories", 0, 100, "正在导入插件和数据目录..."
                     )
 
-                dir_stats = await self._import_directories(zf, manifest, result, mode)
+                dir_stats = await self._import_directories(
+                    zf, manifest, result, mode, DATA_DIRECTORIES if data_only else None
+                )
                 result.imported_directories = dir_stats
 
                 if progress_callback:
@@ -997,6 +1055,7 @@ class AstrBotImporter:
         manifest: dict,
         result: ImportResult,
         mode: str = "replace",
+        only: set[str] | None = None,
     ) -> dict[str, int]:
         """导入插件和其他数据目录
 
@@ -1006,6 +1065,8 @@ class AstrBotImporter:
             zf: ZIP 文件对象
             manifest: 备份清单
             result: 导入结果对象
+            mode: "replace" 或 "merge"
+            only: 只导入这些目录；None 表示全部
 
         Returns:
             dict: 每个目录导入的文件数量
@@ -1026,6 +1087,8 @@ class AstrBotImporter:
                 result.add_warning(f"未知的目录类型: {dir_name}")
                 continue
             if mode == "merge" and dir_name in MERGE_SKIPPED_DIRECTORIES:
+                continue
+            if only is not None and dir_name not in only:
                 continue
 
             target_dir = Path(backup_directories[dir_name])

@@ -452,6 +452,9 @@ class BackupService:
         mode = payload.get("mode") or "replace"
         if mode not in ("replace", "merge"):
             raise BackupServiceError("导入模式只能是 replace 或 merge")
+        content = payload.get("content") or "all"
+        if content not in ("all", "data") or (content == "data" and mode != "merge"):
+            raise BackupServiceError("只导入数据时必须使用合并模式")
         if not confirmed:
             raise BackupServiceError(
                 "请先确认导入。覆盖导入会清空现有数据，此操作不可撤销。"
@@ -463,7 +466,9 @@ class BackupService:
 
         task_id = str(uuid.uuid4())
         self._init_task(task_id, "import", "pending")
-        asyncio.create_task(self.background_import_task(task_id, zip_path, mode))
+        asyncio.create_task(
+            self.background_import_task(task_id, zip_path, mode, content)
+        )
 
         return {
             "task_id": task_id,
@@ -481,7 +486,7 @@ class BackupService:
         )
 
     async def background_import_task(
-        self, task_id: str, zip_path: str, mode: str = "replace"
+        self, task_id: str, zip_path: str, mode: str = "replace", content: str = "all"
     ) -> None:
         try:
             self._update_progress(
@@ -499,6 +504,7 @@ class BackupService:
                 zip_path=zip_path,
                 mode=mode,
                 progress_callback=self._make_progress_callback(task_id),
+                content=content,
             )
 
             if result.success:

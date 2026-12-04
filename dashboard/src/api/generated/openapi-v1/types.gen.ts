@@ -14,6 +14,7 @@ export type BackupExportRequest = {
 export type BackupImportRequest = {
     confirmed?: boolean;
     mode?: 'replace' | 'merge';
+    content?: 'all' | 'data';
 };
 
 export type BackupRenameRequest = {

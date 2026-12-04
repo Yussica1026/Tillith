@@ -38,9 +38,13 @@ async def test_tillith_tables_round_trip_without_vector_cache(db, tmp_path):
     target = SQLiteDatabase(str(tmp_path / "target.db"))
     await target.initialize()
     try:
-        counts = await import_tables(target, json.loads(json.dumps(data, default=str)), "merge")
+        counts = await import_tables(
+            target, json.loads(json.dumps(data, default=str)), "merge"
+        )
         assert counts["tillith_memories"] == 1
-        again = await import_tables(target, json.loads(json.dumps(data, default=str)), "merge")
+        again = await import_tables(
+            target, json.loads(json.dumps(data, default=str)), "merge"
+        )
         assert again["tillith_memories"] == 0  # merge never duplicates
         rows = await get_context_service(target).list_memories("owner", "kept")
         assert [row["text"] for row in rows] == ["rain"]
@@ -61,7 +65,9 @@ def write_backup(path, main_db, *, version=VERSION, config=None, files=None):
 
 
 @pytest.mark.asyncio
-async def test_merge_import_keeps_existing_and_adds_older_backup(db, tmp_path, monkeypatch):
+async def test_merge_import_keeps_existing_and_adds_older_backup(
+    db, tmp_path, monkeypatch
+):
     plugins = tmp_path / "plugins"
     (plugins / "mine").mkdir(parents=True)
     (plugins / "mine" / "main.py").write_text("existing")
@@ -118,3 +124,49 @@ async def test_unknown_import_mode_is_refused(db, tmp_path):
     result = await AstrBotImporter(main_db=db).import_all(str(backup), mode="mix")
     assert not result.success
     assert ARCHIVE_PATH.startswith("databases/")
+
+
+@pytest.mark.asyncio
+async def test_data_only_import_leaves_keys_settings_and_plugins(
+    db, tmp_path, monkeypatch
+):
+    plugins = tmp_path / "plugins"
+    monkeypatch.setattr(
+        "astrbot.core.backup.importer.get_backup_directories",
+        lambda: {"plugins": str(plugins)},
+    )
+    config_path = tmp_path / "cmd_config.json"
+    config_path.write_text(json.dumps({"provider": [], "platform": []}))
+    backup = tmp_path / "dad.zip"
+    write_backup(
+        backup,
+        {
+            "personas": [{"id": 1, "persona_id": "dad", "system_prompt": "Hi"}],
+            "platform_message_history": [
+                {"id": 1, "platform_id": "qq", "user_id": "u", "content": {}},
+                {"id": 2, "platform_id": "qq", "user_id": "u", "content": {}},
+            ],
+            "api_keys": [{"id": 1, "name": "theirs"}],
+            "cron_jobs": [{"id": 1}],
+        },
+        config={"provider": [{"id": "dad", "key": "secret"}], "platform": []},
+        files={"theirs/main.py": "plugin"},
+    )
+    importer = AstrBotImporter(main_db=db, config_path=str(config_path))
+
+    preview = importer.pre_check(str(backup)).backup_summary["preview"]
+    assert preview["personas"] == ["dad"]
+    assert preview["messages"] == {"qq": 2}
+    assert preview["api_keys"] == 1
+
+    refused = await importer.import_all(str(backup), mode="replace", content="data")
+    assert not refused.success
+    result = await importer.import_all(str(backup), mode="merge", content="data")
+
+    assert result.success, result.errors
+    assert (await db.get_persona_by_id("dad")).system_prompt == "Hi"
+    assert result.imported_tables["platform_message_history"] == 2
+    assert "api_keys" not in result.imported_tables
+    assert "cron_jobs" not in result.imported_tables
+    assert json.loads(config_path.read_text())["provider"] == []
+    assert not (plugins / "theirs").exists()
