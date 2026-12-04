@@ -119,6 +119,21 @@ class MemoryWrite(BaseModel):
     source_message_id: int | None = Field(default=None, ge=1)
 
 
+class MemoryImportItem(BaseModel):
+    # Export files may carry extra fields such as updated_at; they are ignored.
+    model_config = ConfigDict(extra="ignore")
+    type: str = Field(default="note", min_length=1, max_length=50)
+    text: str = Field(min_length=1, max_length=8000)
+    starred: StrictBool = False
+    source: str | None = Field(default=None, max_length=500)
+
+
+class MemoryImport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    persona_id: str = Field(min_length=1, max_length=200)
+    memories: list[MemoryImportItem] = Field(min_length=1, max_length=1000)
+
+
 class MemoryPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     type: str | None = Field(default=None, min_length=1, max_length=50)
@@ -387,6 +402,24 @@ async def create_memory(
             auth.username, payload.model_dump()
         )
     )
+
+
+@router.post("/tillith/memories/import")
+async def import_memories(
+    payload: MemoryImport, request: Request, auth: AuthContext = Depends(require_chat)
+):
+    service = get_context_service(request.app.state.db)
+    if not await request.app.state.db.get_persona_by_id(payload.persona_id):
+        raise ApiError("Persona not found", status_code=404)
+    # Snapshot first so a wrong import can be undone from the backup list.
+    backups = getattr(getattr(request.app.state, "services", None), "backups", None)
+    snapshot = await backups.snapshot("memory-import") if backups else None
+    result = await service.import_memories(
+        auth.username,
+        payload.persona_id,
+        [item.model_dump() for item in payload.memories],
+    )
+    return ok({**result, "snapshot": snapshot})
 
 
 @router.patch("/tillith/memories/{memory_id}")

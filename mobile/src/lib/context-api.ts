@@ -54,6 +54,8 @@ export async function listMemories(personaId?: string, query = '', trashed = fal
 }
 export function createMemory(value: MemoryWrite): Promise<Memory> { return chatRequest('/tillith/memories', { method: 'POST', body: JSON.stringify(value) }); }
 export function updateMemory(id: string, value: Partial<Pick<Memory, 'type' | 'text' | 'starred' | 'trashed'>>): Promise<Memory> { return chatRequest('/tillith/memories/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(value) }); }
+export type MemoryImportItem = Pick<Memory, 'type' | 'text' | 'starred'> & { source?: string };
+export function importMemories(persona_id: string, memories: MemoryImportItem[]): Promise<{ imported: number; skipped: number; snapshot: string | null }> { return chatRequest('/tillith/memories/import', { method: 'POST', body: JSON.stringify({ persona_id, memories }) }); }
 export async function trashMemory(id: string): Promise<void> { await chatRequest('/tillith/memories/' + encodeURIComponent(id), { method: 'DELETE' }); }
 export function getSessionContext(sessionId: string): Promise<SessionContext> { return chatRequest('/tillith/sessions/' + encodeURIComponent(sessionId) + '/context'); }
 export function updateSessionContext(sessionId: string, value: Partial<SessionContext>): Promise<SessionContext> { return chatRequest('/tillith/sessions/' + encodeURIComponent(sessionId) + '/context', { method: 'PATCH', body: JSON.stringify(value) }); }

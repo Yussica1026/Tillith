@@ -586,6 +586,50 @@ class TillithContextService:
             if len(vector) == len(target)
         }
 
+    async def import_memories(self, owner, persona_id, items):
+        """Add exported memories to one persona, skipping sources imported before.
+
+        Args:
+            owner: Authenticated username that will own the memories.
+            persona_id: Persona that receives every imported memory.
+            items: Dicts with ``type``, ``text``, ``starred`` and an optional
+                ``source`` label used to recognise repeated imports.
+
+        Returns:
+            Counts of imported and skipped memories.
+
+        Raises:
+            ApiError: If the persona does not exist (raised by ``save_memory``).
+        """
+        await self.ensure_schema()
+        async with self.db.engine.connect() as conn:
+            payloads = (
+                await conn.execute(
+                    select(memories.c.payload).where(
+                        memories.c.creator == owner, memories.c.persona_id == persona_id
+                    )
+                )
+            ).scalars()
+            seen = {payload.get("import_source") for payload in payloads} - {None}
+        imported = skipped = 0
+        for item in items:
+            source = item.get("source")
+            if source and source in seen:
+                skipped += 1
+                continue
+            patch = {
+                "persona_id": persona_id,
+                "type": item["type"],
+                "text": item["text"],
+                "starred": item["starred"],
+            }
+            if source:
+                patch["import_source"] = source
+                seen.add(source)
+            await self.save_memory(owner, patch)
+            imported += 1
+        return {"imported": imported, "skipped": skipped}
+
     async def save_memory(self, owner, patch, memory_id=None):
         """Create or edit an owned memory, validating any linked source message."""
         await self.ensure_schema()

@@ -340,3 +340,57 @@ async def test_preferences_store_memory_embedding_choice(service):
     assert (await service.persona_preferences("owner", "synthetic-b"))[
         "memory_embedding_provider_id"
     ] is None
+
+
+@pytest.mark.asyncio
+async def test_memory_import_skips_sources_already_imported(service):
+    items = [
+        {"type": "topic", "text": "Synthetic memory one", "starred": False, "source": "/topics/one.md"},
+        {"type": "profile", "text": "Synthetic memory two", "starred": True, "source": "/profile.md"},
+        {"type": "note", "text": "Synthetic memory without source", "starred": False, "source": None},
+    ]
+    assert await service.import_memories("owner", "synthetic-a", items) == {"imported": 3, "skipped": 0}
+    # Labelled sources are recognised again; unlabelled ones cannot be and are added.
+    assert await service.import_memories("owner", "synthetic-a", items) == {"imported": 1, "skipped": 2}
+    # Repeats are tracked per persona and per owner.
+    assert await service.import_memories("owner", "synthetic-b", items[:1]) == {"imported": 1, "skipped": 0}
+    assert await service.import_memories("other", "synthetic-a", items[:1]) == {"imported": 1, "skipped": 0}
+    stored = await service.list_memories("owner", "synthetic-a")
+    assert len(stored) == 4
+    assert stored[0]["starred"] and stored[0]["type"] == "profile"
+    with pytest.raises(ApiError):
+        await service.import_memories("owner", "missing", items[:1])
+
+
+@pytest.mark.asyncio
+async def test_rest_memory_import_ignores_extra_fields_and_checks_persona(service):
+    app = FastAPI()
+    app.state.db = service.db
+    app.dependency_overrides[require_chat] = lambda: SimpleNamespace(username="owner")
+    app.include_router(router)
+
+    @app.exception_handler(ApiError)
+    async def handle(_, exc):
+        return JSONResponse(status_code=exc.status_code, content={"error": exc.message})
+
+    body = {
+        "persona_id": "synthetic-a",
+        "memories": [
+            {
+                "type": "topic",
+                "text": "Synthetic imported memory",
+                "starred": False,
+                "source": "/topics/a.md",
+                "updated_at": "2026-07-20T09:36:26+00:00",
+            }
+        ],
+    }
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        result = (await client.post("/tillith/memories/import", json=body)).json()
+        assert result["data"] == {"imported": 1, "skipped": 0, "snapshot": None}
+        missing = await client.post(
+            "/tillith/memories/import", json={**body, "persona_id": "missing"}
+        )
+        assert missing.status_code == 404
