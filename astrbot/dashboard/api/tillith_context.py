@@ -45,13 +45,18 @@ class PersonaSettingsPatch(BaseModel):
     default_config_id: str | None = Field(default=None, max_length=200)
     default_provider_id: str | None = Field(default=None, max_length=200)
     memory_embedding_provider_id: str | None = Field(default=None, max_length=200)
+    memory_auto_consolidate: StrictBool | None = None
 
     @model_validator(mode="after")
     def validate_patch(self):
-        if not self.model_fields_set or (
-            "display_name" in self.model_fields_set and self.display_name is None
+        if not self.model_fields_set or any(
+            key in self.model_fields_set and getattr(self, key) is None
+            for key in ("display_name", "memory_auto_consolidate")
         ):
-            raise ValueError("Provide a preference; display_name cannot be null")
+            raise ValueError(
+                "Provide a preference; display_name and memory_auto_consolidate "
+                "cannot be null"
+            )
         if self.display_name is not None:
             self.display_name = self.display_name.strip()
         self.default_config_id = self.default_config_id or None
@@ -445,6 +450,34 @@ async def trash_memory(
             auth.username, {"trashed": True}, memory_id
         )
     )
+
+
+@router.post("/tillith/sessions/{session_id}/consolidate-memories")
+async def consolidate_memories(
+    session_id: str, request: Request, auth: AuthContext = Depends(require_chat)
+):
+    # Tidy now, with the session persona's default model when set, else the default.
+    service = get_context_service(request.app.state.db)
+    binding = await service.context(auth.username, session_id)
+    settings = (
+        await service.persona_preferences(auth.username, binding["persona_id"])
+        if binding["persona_id"]
+        else {}
+    )
+    manager = request.app.state.core_lifecycle.provider_manager
+    provider = None
+    if settings.get("default_provider_id"):
+        provider = await manager.get_provider_by_id(settings["default_provider_id"])
+    provider = provider or manager.curr_provider_inst or next(
+        iter(manager.provider_insts), None
+    )
+    if provider is None or not hasattr(provider, "text_chat"):
+        raise ApiError("No chat model is configured", status_code=409)
+
+    async def generate(prompt):
+        return (await provider.text_chat(prompt=prompt)).completion_text
+
+    return ok(await service.consolidate(auth.username, session_id, generate))
 
 
 @router.get("/tillith/sessions/{session_id}/context-sources")

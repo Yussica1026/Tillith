@@ -70,6 +70,15 @@ memories = Table(
     Column("source_message_id", Integer),
     Column("payload", JSON, nullable=False),
 )
+# Where automatic memory tidying stopped in each session, and what its last run did.
+consolidations = Table(
+    "tillith_memory_consolidations",
+    metadata,
+    Column("session_id", String, primary_key=True),
+    Column("creator", String, primary_key=True),
+    Column("last_message_id", Integer, nullable=False),
+    Column("payload", JSON, nullable=False),
+)
 # Vectors are cached per memory text and embedding provider, never sent to clients.
 memory_vectors = Table(
     "tillith_memory_vectors",
@@ -97,6 +106,21 @@ def get_context_service(db):
     return db._tillith_context_service
 
 
+# A feature prompt: picking what to remember needs one. Output is JSON only.
+CONSOLIDATE_PROMPT = (
+    "Read the conversation below and pick what is worth remembering long-term "
+    "about the user and your relationship: who they are, preferences, ongoing "
+    "plans, promises and standing instructions. Skip small talk, one-off details "
+    "and anything already covered by the existing memories. Reply with only a JSON "
+    'array of at most 5 objects like {"type": "preference", "text": "..."}; '
+    'type is one of "identity", "preference", "plan", "instruction", "note". '
+    "Write each text as one short sentence in the conversation's language. "
+    "Reply [] when nothing is worth keeping."
+)
+CONSOLIDATE_TYPES = {"identity", "preference", "plan", "instruction", "note"}
+CONSOLIDATE_EVERY = 20  # new messages before an automatic run
+CONSOLIDATE_MAX = 60  # messages read per run
+DUPLICATE_SCORE = 0.8
 RECALL_LIMIT = 5
 EMBED_TIMEOUT = 15
 
@@ -199,6 +223,7 @@ class TillithContextService:
                 "default_config_id": None,
                 "default_provider_id": None,
                 "memory_embedding_provider_id": None,
+                "memory_auto_consolidate": False,
                 **(row or {}),
                 **(patch or {}),
             }
@@ -629,6 +654,113 @@ class TillithContextService:
             await self.save_memory(owner, patch)
             imported += 1
         return {"imported": imported, "skipped": skipped}
+
+    async def consolidate(self, owner, session_id, generate, minimum=1):
+        """Turn new messages of a session into memories, skipping near-duplicates.
+
+        Args:
+            owner: Authenticated username owning the session.
+            session_id: WebChat session whose new messages are read.
+            generate: Async callable ``(prompt) -> str`` returning the model reply.
+            minimum: Do nothing until at least this many new messages exist.
+
+        Returns:
+            ``{"scanned": n, "added": [memory, ...]}``.
+
+        Raises:
+            ApiError: If the session has no persona or memory is off for it.
+        """
+        binding = await self.context(owner, session_id)
+        persona_id = binding["persona_id"]
+        if not persona_id or not binding["memory_enabled"]:
+            raise ApiError("Memory is not enabled for this session", status_code=409)
+        scope = (
+            consolidations.c.session_id == session_id,
+            consolidations.c.creator == owner,
+        )
+        async with self.db.engine.connect() as conn:
+            last = (
+                await conn.execute(select(consolidations.c.last_message_id).where(*scope))
+            ).scalar_one_or_none() or 0
+            rows = (
+                await conn.execute(
+                    select(PlatformMessageHistory.id, PlatformMessageHistory.content)
+                    .where(
+                        PlatformMessageHistory.platform_id == "webchat",
+                        PlatformMessageHistory.user_id == session_id,
+                        PlatformMessageHistory.id > last,
+                    )
+                    .order_by(PlatformMessageHistory.id)
+                    .limit(CONSOLIDATE_MAX)
+                )
+            ).all()
+        if not rows or len(rows) < minimum:
+            return {"scanned": 0, "added": []}
+        lines = []
+        for row in rows:
+            text = "".join(
+                part["text"]
+                for part in row.content.get("message") or []
+                if isinstance(part, dict)
+                and part.get("type") == "plain"
+                and isinstance(part.get("text"), str)
+            ).strip()
+            if text:
+                speaker = "User" if row.content.get("type") == "user" else "You"
+                lines.append(f"{speaker}: {text[:1000]}")
+        existing = await self.list_memories(owner, persona_id)
+        added = []
+        if lines:
+            prompt = (
+                CONSOLIDATE_PROMPT
+                + "\n\nExisting memories:\n"
+                + ("\n".join(f"- {item['text'][:300]}" for item in existing) or "(none)")
+                + "\n\nConversation:\n"
+                + "\n".join(lines)
+            )
+            reply = ((await generate(prompt)) or "").strip()
+            # Models often wrap JSON in a code fence.
+            reply = re.sub(r"^```(?:json)?\s*|\s*```$", "", reply)
+            try:
+                candidates = json.loads(reply)
+            except ValueError:
+                candidates = []
+            for item in candidates[:5] if isinstance(candidates, list) else []:
+                if not isinstance(item, dict) or not isinstance(item.get("text"), str):
+                    continue
+                text = item["text"].strip()[:2000]
+                if not text or any(
+                    fuzzy_score(text, other["text"]) >= DUPLICATE_SCORE
+                    for other in existing + added
+                ):
+                    continue
+                kind = item.get("type") if item.get("type") in CONSOLIDATE_TYPES else "note"
+                added.append(
+                    await self.save_memory(
+                        owner,
+                        {"persona_id": persona_id, "type": kind, "text": text, "auto": True},
+                    )
+                )
+        run = {
+            "at": datetime.now(timezone.utc).isoformat(),
+            "scanned": len(rows),
+            "added": [item["id"] for item in added],
+        }
+        async with self.db.engine.begin() as conn:
+            await conn.execute(
+                sqlite_insert(consolidations)
+                .values(
+                    session_id=session_id,
+                    creator=owner,
+                    last_message_id=rows[-1].id,
+                    payload=run,
+                )
+                .on_conflict_do_update(
+                    index_elements=[consolidations.c.session_id, consolidations.c.creator],
+                    set_={"last_message_id": rows[-1].id, "payload": run},
+                )
+            )
+        return {"scanned": len(rows), "added": added}
 
     async def save_memory(self, owner, patch, memory_id=None):
         """Create or edit an owned memory, validating any linked source message."""

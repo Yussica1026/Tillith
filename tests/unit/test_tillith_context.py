@@ -394,3 +394,76 @@ async def test_rest_memory_import_ignores_extra_fields_and_checks_persona(servic
             "/tillith/memories/import", json={**body, "persona_id": "missing"}
         )
         assert missing.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_consolidate_adds_new_memories_and_skips_duplicates(service):
+    db = service.db
+    prompts = []
+
+    async def generate(prompt):
+        prompts.append(prompt)
+        return (
+            "```json\n["
+            '{"type": "preference", "text": "User likes green tea"},'
+            '{"type": "plan", "text": "User plans a trip to the sea"},'
+            '{"type": "weird", "text": "User has a cat named Mochi"},'
+            "42]\n```"
+        )
+
+    with pytest.raises(ApiError) as off:
+        await service.consolidate("owner", "session", generate)
+    assert off.value.status_code == 409
+
+    await service.set_context(
+        "owner", "session", {"persona_id": "synthetic-a", "memory_enabled": True}
+    )
+    assert await service.consolidate("owner", "session", generate) == {
+        "scanned": 0,
+        "added": [],
+    }
+    await service.save_memory(
+        "owner", {"persona_id": "synthetic-a", "text": "User likes green tea a lot"}
+    )
+    for kind, text in (("user", "I am going to the sea soon"), ("bot", "Have fun")):
+        await db.insert_platform_message_history(
+            "webchat", "session", {"type": kind, "message": [{"type": "plain", "text": text}]}
+        )
+
+    result = await service.consolidate("owner", "session", generate)
+    assert result["scanned"] == 2
+    assert [(item["type"], item["text"], item["auto"]) for item in result["added"]] == [
+        ("plan", "User plans a trip to the sea", True),
+        ("note", "User has a cat named Mochi", True),
+    ]
+    assert "User: I am going to the sea soon" in prompts[-1]
+    assert "User likes green tea a lot" in prompts[-1]
+
+    # Nothing new: the model is not called again.
+    assert (await service.consolidate("owner", "session", generate))["scanned"] == 0
+    assert len(prompts) == 1
+
+    await db.insert_platform_message_history(
+        "webchat", "session", {"type": "user", "message": [{"type": "plain", "text": "One more"}]}
+    )
+    assert (await service.consolidate("owner", "session", generate, minimum=5))["scanned"] == 0
+
+    async def garbage(prompt):
+        return "not json"
+
+    assert await service.consolidate("owner", "session", garbage) == {
+        "scanned": 1,
+        "added": [],
+    }
+    assert len(await service.list_memories("owner", "synthetic-a")) == 3
+
+
+@pytest.mark.asyncio
+async def test_auto_consolidate_preference_defaults_off(service):
+    assert (await service.persona_preferences("owner", "synthetic-a"))[
+        "memory_auto_consolidate"
+    ] is False
+    saved = await service.persona_preferences(
+        "owner", "synthetic-a", {"memory_auto_consolidate": True}
+    )
+    assert saved["memory_auto_consolidate"] is True

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { safeError } from '../lib/api';
-import { getSessionContext, listPersonaOptions, listWorldbooks, updateSessionContext, type PersonaOption, type SessionContext, type Worldbook } from '../lib/context-api';
+import { consolidateMemories, getSessionContext, listPersonaOptions, listWorldbooks, updateSessionContext, type PersonaOption, type SessionContext, type Worldbook } from '../lib/context-api';
 import { ContextSources } from './ContextWorkspace';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
@@ -16,6 +16,7 @@ export function SessionContextPanel({ sessionId, disabled, onChange, onManage, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [tidyNote, setTidyNote] = useState('');
   const alive = useRef(true);
 
   useEffect(() => {
@@ -51,6 +52,8 @@ export function SessionContextPanel({ sessionId, disabled, onChange, onManage, o
       <label className="toggle-field"><input type="checkbox" checked={draft.memory_enabled} disabled={busy || disabled} onChange={(event) => setDraft({ ...draft, memory_enabled: event.target.checked })} /><span>召回当前人格的相关记忆</span></label>
       <label className="toggle-field"><input type="checkbox" checked={draft.memory_tools_enabled} disabled={busy || disabled} onChange={(event) => setDraft({ ...draft, memory_tools_enabled: event.target.checked })} /><span>允许模型检索、新增和修改当前人格记忆</span></label>
       <p className="field-help">记忆工具开关独立于关键词召回；仅影响这个会话。</p>
+      {value?.persona_id && value.memory_enabled && <div className="context-toolbar"><button type="button" className="secondary-button" disabled={busy || disabled} onClick={async () => { setBusy(true); setError(''); setTidyNote(''); try { const result = await consolidateMemories(sessionId); setTidyNote(result.scanned ? `读了 ${result.scanned} 条新消息，存了 ${result.added.length} 条记忆。` : '没有新消息需要整理。'); } catch (reason) { setError(safeError(reason)); } finally { setBusy(false); } }}>{busy ? '正在整理…' : '现在整理记忆'}</button></div>}
+      {tidyNote && <p className="field-help" role="status">{tidyNote}</p>}
       <div className="dialog-actions"><button type="button" className="secondary-button" disabled={busy || disabled} onClick={() => { setEditing(false); onManage(); }}>打开工作区</button><button type="button" className="primary-button" disabled={busy || disabled} onClick={() => void save(draft, true)}>{busy ? '正在保存…' : '保存上下文设置'}</button></div>
     </Dialog>}
     {sources && <Dialog title="实际注入来源" onClose={() => setSources(false)}><ContextSources sessionId={sessionId} /></Dialog>}
