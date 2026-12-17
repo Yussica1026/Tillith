@@ -17,6 +17,7 @@ import jwt
 from astrbot.core import logger
 from astrbot.core.backup.exporter import AstrBotExporter
 from astrbot.core.backup.importer import AstrBotImporter
+from astrbot.core.backup.snapshots import take_snapshot
 from astrbot.core.core_lifecycle import AstrBotCoreLifecycle
 from astrbot.core.db import BaseDatabase
 from astrbot.core.utils.astrbot_path import (
@@ -136,6 +137,10 @@ class BackupService:
         progress = self.backup_progress[task_id]
         if status is not None:
             progress["status"] = status
+            # get_progress() reads the status from backup_tasks; keep both in
+            # step so a running task reports "processing" with its progress.
+            if task_id in self.backup_tasks:
+                self.backup_tasks[task_id]["status"] = status
         if stage is not None:
             progress["stage"] = stage
         if current is not None:
@@ -448,9 +453,15 @@ class BackupService:
             missing="缺少 filename 参数",
         )
         confirmed = payload.get("confirmed", False)
+        mode = payload.get("mode") or "replace"
+        if mode not in ("replace", "merge"):
+            raise BackupServiceError("导入模式只能是 replace 或 merge")
+        content = payload.get("content") or "all"
+        if content not in ("all", "data") or (content == "data" and mode != "merge"):
+            raise BackupServiceError("只导入数据时必须使用合并模式")
         if not confirmed:
             raise BackupServiceError(
-                "请先确认导入。导入将会清空并覆盖现有数据，此操作不可撤销。"
+                "请先确认导入。覆盖导入会清空现有数据，此操作不可撤销。"
             )
 
         zip_path = os.path.join(self.backup_dir, filename)
@@ -459,15 +470,33 @@ class BackupService:
 
         task_id = str(uuid.uuid4())
         self._init_task(task_id, "import", "pending")
-        asyncio.create_task(self.background_import_task(task_id, zip_path))
+        asyncio.create_task(
+            self.background_import_task(task_id, zip_path, mode, content)
+        )
 
         return {
             "task_id": task_id,
             "message": "import task created, processing in background",
         }
 
-    async def background_import_task(self, task_id: str, zip_path: str) -> None:
+    async def snapshot(self, reason: str) -> str:
+        """Save a full snapshot into the backup directory; see ``take_snapshot``."""
+        return await take_snapshot(
+            self.db,
+            getattr(self.core_lifecycle, "kb_manager", None),
+            reason,
+            backup_dir=self.backup_dir,
+            config_path=os.path.join(self.data_dir, "cmd_config.json"),
+        )
+
+    async def background_import_task(
+        self, task_id: str, zip_path: str, mode: str = "replace", content: str = "all"
+    ) -> None:
         try:
+            self._update_progress(
+                task_id, status="processing", message="正在保存导入前的快照..."
+            )
+            await self.snapshot("backup-import")
             self._update_progress(task_id, status="processing", message="正在初始化...")
             kb_manager = getattr(self.core_lifecycle, "kb_manager", None)
             importer = AstrBotImporter(
@@ -477,8 +506,9 @@ class BackupService:
             )
             result = await importer.import_all(
                 zip_path=zip_path,
-                mode="replace",
+                mode=mode,
                 progress_callback=self._make_progress_callback(task_id),
+                content=content,
             )
 
             if result.success:
@@ -532,7 +562,7 @@ class BackupService:
             raise BackupServiceError("服务器配置错误")
 
         try:
-            jwt.decode(
+            payload = jwt.decode(
                 token,
                 jwt_secret,
                 algorithms=["HS256"],
@@ -546,6 +576,12 @@ class BackupService:
             raise BackupServiceError("Token 已过期，请刷新页面后重试") from exc
         except jwt.InvalidTokenError as exc:
             raise BackupServiceError("Token 无效") from exc
+
+        if "token_type" in payload:
+            raise BackupServiceError("Token 无效")
+        username = payload.get("username")
+        if not isinstance(username, str) or not username.strip():
+            raise BackupServiceError("Token 无效")
 
         filename = self._validate_backup_filename(filename, missing="缺少参数 filename")
         file_path = os.path.join(self.backup_dir, filename)

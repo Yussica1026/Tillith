@@ -36,6 +36,11 @@ async def require_system_scope(request: Request) -> AuthContext:
     return await require_scope(request, "system")
 
 
+async def require_data_scope(request: Request) -> AuthContext:
+    """Let data-scoped API keys upload, check and merge in data-only backups."""
+    return await require_scope(request, "data")
+
+
 def _model_dict(payload) -> dict:
     return payload.model_dump(exclude_none=True)
 
@@ -149,7 +154,7 @@ async def export_dashboard_backup(
 @router.post("/backups/upload")
 async def upload_backup(
     file: UploadFile = File(...),
-    _auth: AuthContext = Depends(require_system_scope),
+    _auth: AuthContext = Depends(require_data_scope),
     service: BackupService = Depends(get_service),
 ):
     return await _run(
@@ -307,7 +312,7 @@ async def status_dashboard_backup_upload(
 @router.get("/backups/tasks/{task_id}")
 async def get_backup_progress(
     task_id: str,
-    _auth: AuthContext = Depends(require_system_scope),
+    _auth: AuthContext = Depends(require_data_scope),
     service: BackupService = Depends(get_service),
 ):
     return await _run(lambda: service.get_progress(task_id), prefix="获取任务进度失败")
@@ -406,7 +411,7 @@ async def delete_dashboard_backup(
 @router.post("/backups/{filename:path}/check")
 async def check_backup(
     filename: str,
-    _auth: AuthContext = Depends(require_system_scope),
+    _auth: AuthContext = Depends(require_data_scope),
     service: BackupService = Depends(get_service),
 ):
     return await _run(
@@ -431,11 +436,15 @@ async def check_dashboard_backup(
 
 @router.post("/backups/{filename:path}/import")
 async def import_backup(
+    request: Request,
     filename: str,
     payload: BackupImportRequest,
-    _auth: AuthContext = Depends(require_system_scope),
+    _auth: AuthContext = Depends(require_data_scope),
     service: BackupService = Depends(get_service),
 ):
+    # Only a data-only merge is open to data keys; anything else needs system.
+    if payload.content != "data" or payload.mode != "merge":
+        await require_scope(request, "system")
     return await _run(
         lambda: service.import_backup(
             {"filename": _safe_backup_filename(filename), **_model_dict(payload)}

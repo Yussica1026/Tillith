@@ -210,13 +210,8 @@ def _migrate_agent_runner_config(
                 ),
                 "request_max_retries": provider_settings.get("request_max_retries", 5),
             }
-            runner_config["persona"] = {
-                "persona_id": persona_id,
-                "safety_mode": provider_settings.get("llm_safety_mode", True),
-                "safety_mode_strategy": provider_settings.get(
-                    "safety_mode_strategy", "system_prompt"
-                ),
-            }
+            # The legacy safety prompt is dropped rather than carried over.
+            runner_config["persona"] = {"persona_id": persona_id}
             runner_config["compression"] = {
                 "max_turns": provider_settings.get("max_context_length", -1),
                 "trim_turns": provider_settings.get("dequeue_context_length", 1),

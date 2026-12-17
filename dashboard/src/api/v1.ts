@@ -788,11 +788,11 @@ export const backupApi = {
       openApiV1.checkBackup({ path: { filename } }),
     );
   },
-  import(filename: string, confirmed = true) {
+  import(filename: string, confirmed = true, mode: 'replace' | 'merge' = 'replace') {
     return typed<any>(
       openApiV1.importBackup({
         path: { filename },
-        body: { confirmed } as any,
+        body: { confirmed, mode } as any,
       }),
     );
   },

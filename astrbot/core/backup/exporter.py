@@ -4,6 +4,7 @@
 导出格式为 JSON，这是数据库无关的方案，支持未来向 MySQL/PostgreSQL 迁移。
 """
 
+import asyncio
 import hashlib
 import json
 import os
@@ -29,6 +30,8 @@ from .constants import (
     MAIN_DB_MODELS,
     get_backup_directories,
 )
+from .tillith_tables import ARCHIVE_PATH as TILLITH_ARCHIVE_PATH
+from .tillith_tables import export_tables
 
 if TYPE_CHECKING:
     from astrbot.core.knowledge_base.kb_mgr import KnowledgeBaseManager
@@ -92,16 +95,33 @@ class AstrBotExporter:
         logger.info(f"开始导出备份到 {zip_path}")
 
         try:
+            # Compressing and writing files can take minutes on a large data
+            # directory. Every ZIP write and the big JSON dump run in a worker
+            # thread so the core keeps answering chat and API requests while a
+            # snapshot is taken. Writes are awaited one by one, so the ZipFile
+            # is never used by two threads at once.
             with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
                 # 1. 导出主数据库
                 if progress_callback:
                     await progress_callback("main_db", 0, 100, "正在导出主数据库...")
                 main_data = await self._export_main_database()
-                main_db_json = json.dumps(
-                    main_data, ensure_ascii=False, indent=2, default=str
+                main_db_json = await asyncio.to_thread(
+                    json.dumps, main_data, ensure_ascii=False, indent=2, default=str
                 )
-                zf.writestr("databases/main_db.json", main_db_json)
+                await asyncio.to_thread(
+                    zf.writestr, "databases/main_db.json", main_db_json
+                )
                 self._add_checksum("databases/main_db.json", main_db_json)
+                try:
+                    tillith_data = await export_tables(self.main_db)
+                except Exception as e:
+                    logger.warning(f"导出 Tillith 数据表失败: {e}")
+                    tillith_data = {}
+                tillith_json = json.dumps(
+                    tillith_data, ensure_ascii=False, indent=2, default=str
+                )
+                await asyncio.to_thread(zf.writestr, TILLITH_ARCHIVE_PATH, tillith_json)
+                self._add_checksum(TILLITH_ARCHIVE_PATH, tillith_json)
                 if progress_callback:
                     await progress_callback("main_db", 100, 100, "主数据库导出完成")
 
@@ -120,7 +140,9 @@ class AstrBotExporter:
                     kb_meta_json = json.dumps(
                         kb_meta_data, ensure_ascii=False, indent=2, default=str
                     )
-                    zf.writestr("databases/kb_metadata.json", kb_meta_json)
+                    await asyncio.to_thread(
+                        zf.writestr, "databases/kb_metadata.json", kb_meta_json
+                    )
                     self._add_checksum("databases/kb_metadata.json", kb_meta_json)
                     if progress_callback:
                         await progress_callback(
@@ -143,7 +165,7 @@ class AstrBotExporter:
                             doc_data, ensure_ascii=False, indent=2, default=str
                         )
                         doc_path = f"databases/kb_{kb_id}/documents.json"
-                        zf.writestr(doc_path, doc_json)
+                        await asyncio.to_thread(zf.writestr, doc_path, doc_json)
                         self._add_checksum(doc_path, doc_json)
 
                         # 导出 FAISS 索引文件
@@ -163,12 +185,16 @@ class AstrBotExporter:
                 if os.path.exists(self.config_path):
                     with open(self.config_path, encoding="utf-8") as f:
                         config_content = f.read()
-                    zf.writestr("config/cmd_config.json", config_content)
+                    await asyncio.to_thread(
+                        zf.writestr, "config/cmd_config.json", config_content
+                    )
                     self._add_checksum("config/cmd_config.json", config_content)
                 mcp_config_path = Path(get_astrbot_data_path()) / "mcp_server.json"
                 if mcp_config_path.is_file():
                     mcp_content = mcp_config_path.read_bytes()
-                    zf.writestr("config/mcp_server.json", mcp_content)
+                    await asyncio.to_thread(
+                        zf.writestr, "config/mcp_server.json", mcp_content
+                    )
                     self._add_checksum("config/mcp_server.json", mcp_content)
                 if progress_callback:
                     await progress_callback("config", 100, 100, "配置文件导出完成")
@@ -194,7 +220,7 @@ class AstrBotExporter:
                     await progress_callback("manifest", 0, 100, "正在生成清单...")
                 manifest = self._generate_manifest(main_data, kb_meta_data, dir_stats)
                 manifest_json = json.dumps(manifest, ensure_ascii=False, indent=2)
-                zf.writestr("manifest.json", manifest_json)
+                await asyncio.to_thread(zf.writestr, "manifest.json", manifest_json)
                 if progress_callback:
                     await progress_callback("manifest", 100, 100, "清单生成完成")
 
@@ -256,9 +282,9 @@ class AstrBotExporter:
     async def _export_kb_documents(self, kb_helper: Any) -> dict[str, Any]:
         """导出知识库的文档块数据"""
         try:
-            from astrbot.core.db.vec_db.faiss_impl.vec_db import FaissVecDB
-
-            vec_db: FaissVecDB = kb_helper.vec_db
+            # A knowledge base whose embedding model is missing never got a
+            # vector store; skip it without loading the vector store modules.
+            vec_db = getattr(kb_helper, "vec_db", None)
             if not vec_db or not vec_db.document_storage:
                 return {"documents": []}
 
@@ -285,7 +311,7 @@ class AstrBotExporter:
             index_path = kb_helper.kb_dir / "index.faiss"
             if index_path.exists():
                 archive_path = f"databases/kb_{kb_id}/index.faiss"
-                zf.write(str(index_path), archive_path)
+                await asyncio.to_thread(zf.write, str(index_path), archive_path)
                 logger.debug(f"导出 FAISS 索引: {archive_path}")
         except Exception as e:
             logger.warning(f"导出 FAISS 索引失败: {e}")
@@ -305,7 +331,7 @@ class AstrBotExporter:
                     # 计算相对路径
                     rel_path = file_path.relative_to(kb_helper.kb_dir)
                     archive_path = f"files/kb_media/{kb_id}/{rel_path}"
-                    zf.write(str(file_path), archive_path)
+                    await asyncio.to_thread(zf.write, str(file_path), archive_path)
         except Exception as e:
             logger.warning(f"导出知识库媒体文件失败: {e}")
 
@@ -344,7 +370,9 @@ class AstrBotExporter:
                             # 计算相对路径
                             rel_path = file_path.relative_to(full_path)
                             archive_path = f"directories/{dir_name}/{rel_path}"
-                            zf.write(str(file_path), archive_path)
+                            await asyncio.to_thread(
+                                zf.write, str(file_path), archive_path
+                            )
                             file_count += 1
                             total_size += file_path.stat().st_size
                         except Exception as e:
@@ -372,7 +400,7 @@ class AstrBotExporter:
                     attachment_id = attachment.get("attachment_id", "")
                     ext = os.path.splitext(file_path)[1]
                     archive_path = f"files/attachments/{attachment_id}{ext}"
-                    zf.write(file_path, archive_path)
+                    await asyncio.to_thread(zf.write, file_path, archive_path)
             except Exception as e:
                 logger.warning(f"导出附件失败: {e}")
 

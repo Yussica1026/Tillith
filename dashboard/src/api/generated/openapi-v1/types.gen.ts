@@ -13,6 +13,8 @@ export type BackupExportRequest = {
 
 export type BackupImportRequest = {
     confirmed?: boolean;
+    mode?: 'replace' | 'merge';
+    content?: 'all' | 'data';
 };
 
 export type BackupRenameRequest = {
@@ -309,6 +311,28 @@ export type DynamicConfig = {
 export type EnabledPatch = {
     enabled: boolean;
 };
+
+/**
+ * Supply at least one non-null field. Only visibility can be edited for AI-authored entries. Shared diaries cannot be marked private on the server.
+ */
+export type EntryPatch = {
+    text?: string;
+    day?: string;
+    ai_visible?: boolean;
+};
+
+/**
+ * Create an owned entry. Shared diary entries must set ai_visible to true. Replies may only target a root board post for the same owner and persona. Private diaries stay on the device.
+ */
+export type EntryWrite = {
+    category: 'board' | 'diary' | 'expense' | 'diet' | 'cycle' | 'daily' | 'memo' | 'anniversary';
+    text: string;
+    day: string;
+    ai_visible?: boolean;
+    parent_id?: (string | null);
+};
+
+export type category = 'board' | 'diary' | 'expense' | 'diet' | 'cycle' | 'daily' | 'memo' | 'anniversary';
 
 export type ErrorEnvelope = {
     status: "error";
@@ -659,6 +683,20 @@ export type backend = 'bubblewrap' | 'seatbelt';
  */
 export type status = 'detected' | 'missing' | 'unavailable' | 'unsupported';
 
+/**
+ * Exactly one of at (a future date with a UTC offset) and daily (local time in the IANA timezone) must be supplied.
+ */
+export type ScheduleInput = {
+    session_id: string;
+    kind: 'message' | 'wake';
+    note: string;
+    at?: (string | null);
+    daily?: (string | null);
+    timezone?: string;
+};
+
+export type kind = 'message' | 'wake';
+
 export type SessionGroupRequest = {
     name?: string;
     umos?: Array<(string)>;
@@ -732,6 +770,169 @@ export type TillithChatOptions = {
     default_config_id: "default";
 };
 
+export type TillithContextPatch = {
+    persona_id?: (string | null);
+    worldbook_ids?: (Array<(string)> | null);
+    memory_enabled?: (boolean | null);
+    memory_tools_enabled?: (boolean | null);
+};
+
+export type TillithContextSources = {
+    session_id: string;
+    run_id: string;
+    checkpoint_id: string;
+    persona_id: (string) | null;
+    worldbooks: Array<TillithWorldbookSource>;
+    memories: Array<TillithMemorySource>;
+    memory_tools_enabled: boolean;
+    created_at: string;
+};
+
+export type TillithContextState = {
+    persona_id: (string) | null;
+    worldbook_ids: Array<(string)>;
+    memory_enabled: boolean;
+    memory_tools_enabled: boolean;
+};
+
+export type TillithContextSuccessEnvelope = {
+    status: "ok";
+    message?: (string) | null;
+    data: unknown;
+};
+
+export type TillithDeviceEnrollment = {
+    device_id: string;
+    token: string;
+    owner: string;
+};
+
+export type TillithLifeEntry = {
+    id: string;
+    category: 'board' | 'diary' | 'expense' | 'diet' | 'cycle' | 'daily' | 'memo' | 'anniversary';
+    text: string;
+    day: string;
+    ai_visible: boolean;
+    parent_id: (string | null);
+    author: 'user' | 'ai';
+    created_at: string;
+};
+
+export type author = 'user' | 'ai';
+
+export type TillithMcpServerList = {
+    persona_tool_bindings: true;
+    servers: Array<TillithMcpServerView>;
+};
+
+export type TillithMcpServerView = {
+    name: string;
+    active: boolean;
+    connected: boolean;
+    transport: 'streamable_http' | 'sse' | 'stdio' | 'unsupported';
+    url: string;
+    url_secret: boolean;
+    headers_present: boolean;
+    tools: Array<(string)>;
+    readonly: boolean;
+    warning?: (string | null);
+};
+
+export type transport2 = 'streamable_http' | 'sse' | 'stdio' | 'unsupported';
+
+export type TillithMcpTestResult = {
+    tools: Array<(string)>;
+};
+
+/**
+ * Only remote transports and explicit editable fields are accepted.
+ */
+export type TillithMcpWrite = {
+    name: string;
+    url?: string;
+    transport?: 'streamable_http' | 'sse';
+    headers?: {
+        [key: string]: (string);
+    };
+    clear_headers?: boolean;
+    active?: boolean;
+};
+
+export type transport3 = 'streamable_http' | 'sse';
+
+export type TillithMemoryPatch = {
+    type?: (string | null);
+    text?: (string | null);
+    starred?: (boolean | null);
+    trashed?: (boolean | null);
+};
+
+export type TillithMemoryRecord = {
+    id: string;
+    persona_id: string;
+    type: string;
+    text: string;
+    starred: boolean;
+    trashed: boolean;
+    invalidated: boolean;
+    source_message_id: (number) | null;
+    created_at: string;
+    updated_at: string;
+};
+
+export type TillithMemorySource = {
+    id: string;
+    text: string;
+    type: string;
+    source_message_id: (number) | null;
+};
+
+export type TillithMemoryWrite = {
+    persona_id: string;
+    type?: string;
+    text: string;
+    starred?: boolean;
+    source_message_id?: (number | null);
+};
+
+export type TillithMessageVersions = {
+    user_message_id: number;
+    can_select: boolean;
+    versions: Array<{
+        id: string;
+        created_at: string;
+        current: boolean;
+        /**
+         * Saved visible message content objects, not internal model history.
+         */
+        messages: Array<{
+            [key: string]: unknown;
+        }>;
+    }>;
+};
+
+export type TillithPersonaOption = {
+    id: string;
+    name: string;
+    folder_id: (string) | null;
+    sort_order: number;
+    default_config_id: (string) | null;
+    default_provider_id: (string) | null;
+};
+
+export type TillithPersonaSettings = {
+    persona_id: string;
+    display_name: string;
+    default_config_id: (string) | null;
+    default_provider_id: (string) | null;
+};
+
+export type TillithPersonaSettingsPatch = {
+    display_name?: (string | null);
+    default_config_id?: (string | null);
+    default_provider_id?: (string | null);
+};
+
 export type TillithProfile = {
     app: "Tillith";
     /**
@@ -739,6 +940,199 @@ export type TillithProfile = {
      */
     username: string;
     core_version: string;
+};
+
+export type TillithProviderEnabled = {
+    enabled: boolean;
+};
+
+export type TillithProviderWrite = {
+    config: {
+        [key: string]: unknown;
+    };
+    /**
+     * Existing source ID for a newly created model. Stored as provider_source_id.
+     */
+    source_id?: (string) | null;
+};
+
+export type TillithPublicProviderConfig = {
+    /**
+     * Paths of nonempty credentials replaced with blank values. Secret strings, lists and objects become empty strings, lists and objects respectively.
+     */
+    secret_fields_present: Array<(string)>;
+    [key: string]: unknown | string;
+};
+
+export type TillithScheduleView = {
+    id: string;
+    session_id: string;
+    note: string;
+    kind: 'message' | 'wake';
+    at: (string | null);
+    daily: (string | null);
+    timezone: string;
+    enabled: boolean;
+};
+
+export type TillithSearchHit = {
+    message_id: string;
+    session_id: string;
+    session_title: string;
+    role: 'user' | 'assistant';
+    text: string;
+    created_at: string;
+};
+
+export type role = 'user' | 'assistant';
+
+export type TillithSearchPage = {
+    items: Array<TillithSearchHit>;
+    page: number;
+    page_size: number;
+    has_more: boolean;
+};
+
+export type TillithSessionMeta = {
+    session_id: string;
+    creator: string;
+    pinned: boolean;
+    starred: boolean;
+    archived: boolean;
+    updated_at: string;
+};
+
+export type TillithSessionMetaPage = {
+    items: Array<TillithSessionMeta>;
+    page: number;
+    page_size: number;
+    has_more: boolean;
+};
+
+export type TillithSessionMetaPatch = unknown | {
+    session_id: string;
+    pinned?: boolean;
+    starred?: boolean;
+    archived?: boolean;
+};
+
+export type TillithToolEnabled = {
+    enabled: boolean;
+};
+
+export type TillithToolList = {
+    tools: Array<TillithToolView>;
+};
+
+export type TillithToolsResponse_dict_ = {
+    status: "ok";
+    message?: (string | null);
+    data: {
+        [key: string]: unknown;
+    };
+};
+
+export type TillithToolsResponse_TillithMcpServerList_ = {
+    status: "ok";
+    message?: (string | null);
+    data: TillithMcpServerList;
+};
+
+export type TillithToolsResponse_TillithMcpServerView_ = {
+    status: "ok";
+    message?: (string | null);
+    data: TillithMcpServerView;
+};
+
+export type TillithToolsResponse_TillithMcpTestResult_ = {
+    status: "ok";
+    message?: (string | null);
+    data: TillithMcpTestResult;
+};
+
+export type TillithToolsResponse_TillithToolList_ = {
+    status: "ok";
+    message?: (string | null);
+    data: TillithToolList;
+};
+
+export type TillithToolView = {
+    name: string;
+    description: string;
+    active: boolean;
+    readonly: boolean;
+    origin: 'builtin' | 'mcp' | 'plugin' | 'unknown';
+    origin_name: string;
+    origin_display_name: string;
+    parameters: {
+        [key: string]: unknown;
+    };
+    permission?: (string | null);
+};
+
+export type origin = 'builtin' | 'mcp' | 'plugin' | 'unknown';
+
+export type TillithWorldbookEntry = {
+    id?: (string | null);
+    title?: string;
+    text: string;
+    enabled?: boolean;
+    always_active?: boolean;
+    keywords?: Array<(string)>;
+    regex?: boolean;
+    case_sensitive?: boolean;
+    scan_depth?: number;
+    position?: 'before_system' | 'after_system' | 'before_history' | 'after_history';
+    role?: 'system' | 'user' | 'assistant';
+    priority?: number;
+};
+
+export type position = 'before_system' | 'after_system' | 'before_history' | 'after_history';
+
+export type role2 = 'system' | 'user' | 'assistant';
+
+export type TillithWorldbookEntryRecord = {
+    id: string;
+    title: string;
+    text: string;
+    enabled: boolean;
+    always_active: boolean;
+    keywords: Array<(string)>;
+    regex: boolean;
+    case_sensitive: boolean;
+    scan_depth: number;
+    position: 'before_system' | 'after_system' | 'before_history' | 'after_history';
+    role: 'system' | 'user' | 'assistant';
+    priority: number;
+};
+
+export type TillithWorldbookImport = {
+    version?: 1;
+    worldbooks: Array<TillithWorldbookWrite>;
+};
+
+export type TillithWorldbookRecord = {
+    name: string;
+    description: string;
+    enabled: boolean;
+    entries: Array<TillithWorldbookEntryRecord>;
+    id: string;
+};
+
+export type TillithWorldbookSource = {
+    book_id: string;
+    entry_id: string;
+    title: string;
+    text: string;
+    position: 'before_system' | 'after_system' | 'before_history' | 'after_history';
+    role: 'system' | 'user' | 'assistant';
+};
+
+export type TillithWorldbookWrite = {
+    name: string;
+    description?: string;
+    enabled?: boolean;
+    entries?: Array<TillithWorldbookEntry>;
 };
 
 export type ToolPermissionPatch = {
@@ -781,6 +1175,484 @@ export type UpdateRequest = {
     reboot?: boolean;
     progress_id?: string;
 };
+
+export type RegisterApiV1TillithDevicesPostData = {
+    body: TillithDeviceEnrollment;
+};
+
+export type RegisterApiV1TillithDevicesPostResponse = ({
+    status: "ok";
+    message?: (string) | null;
+    data: {
+        registered: true;
+    };
+});
+
+export type RegisterApiV1TillithDevicesPostError = (ErrorEnvelope);
+
+export type RevokeApiV1TillithDevicesDeviceIdDeleteData = {
+    path: {
+        device_id: string;
+    };
+};
+
+export type RevokeApiV1TillithDevicesDeviceIdDeleteResponse = ({
+    status: "ok";
+    message?: (string) | null;
+    data: {
+        [key: string]: unknown;
+    };
+});
+
+export type RevokeApiV1TillithDevicesDeviceIdDeleteError = (ErrorEnvelope);
+
+export type ListSchedulesApiV1TillithSchedulesGetResponse = ({
+    status: "ok";
+    message?: (string) | null;
+    data: {
+        items: Array<TillithScheduleView>;
+    };
+});
+
+export type ListSchedulesApiV1TillithSchedulesGetError = (ErrorEnvelope);
+
+export type AddScheduleApiV1TillithSchedulesPostData = {
+    body: ScheduleInput;
+};
+
+export type AddScheduleApiV1TillithSchedulesPostResponse = ({
+    status: "ok";
+    message?: (string) | null;
+    data: TillithScheduleView;
+});
+
+export type AddScheduleApiV1TillithSchedulesPostError = (ErrorEnvelope);
+
+export type DeleteScheduleApiV1TillithSchedulesJobIdDeleteData = {
+    path: {
+        job_id: string;
+    };
+};
+
+export type DeleteScheduleApiV1TillithSchedulesJobIdDeleteResponse = ({
+    status: "ok";
+    message?: (string) | null;
+    data: {
+        [key: string]: unknown;
+    };
+});
+
+export type DeleteScheduleApiV1TillithSchedulesJobIdDeleteError = (ErrorEnvelope);
+
+export type ListEntriesApiV1TillithLifePersonaIdEntriesGetData = {
+    path: {
+        persona_id: string;
+    };
+};
+
+export type ListEntriesApiV1TillithLifePersonaIdEntriesGetResponse = ({
+    status: "ok";
+    message?: (string) | null;
+    data: {
+        items: Array<TillithLifeEntry>;
+    };
+});
+
+export type ListEntriesApiV1TillithLifePersonaIdEntriesGetError = (ErrorEnvelope);
+
+export type CreateEntryApiV1TillithLifePersonaIdEntriesPostData = {
+    body: EntryWrite;
+    path: {
+        persona_id: string;
+    };
+};
+
+export type CreateEntryApiV1TillithLifePersonaIdEntriesPostResponse = ({
+    status: "ok";
+    message?: (string) | null;
+    data: TillithLifeEntry;
+});
+
+export type CreateEntryApiV1TillithLifePersonaIdEntriesPostError = (ErrorEnvelope);
+
+export type UpdateEntryApiV1TillithLifePersonaIdEntriesEntryIdPatchData = {
+    body: EntryPatch;
+    path: {
+        entry_id: string;
+        persona_id: string;
+    };
+};
+
+export type UpdateEntryApiV1TillithLifePersonaIdEntriesEntryIdPatchResponse = ({
+    status: "ok";
+    message?: (string) | null;
+    data: TillithLifeEntry;
+});
+
+export type UpdateEntryApiV1TillithLifePersonaIdEntriesEntryIdPatchError = (ErrorEnvelope);
+
+export type DeleteEntryApiV1TillithLifePersonaIdEntriesEntryIdDeleteData = {
+    path: {
+        entry_id: string;
+        persona_id: string;
+    };
+};
+
+export type DeleteEntryApiV1TillithLifePersonaIdEntriesEntryIdDeleteResponse = ({
+    status: "ok";
+    message?: (string) | null;
+    data: {
+        [key: string]: unknown;
+    };
+});
+
+export type DeleteEntryApiV1TillithLifePersonaIdEntriesEntryIdDeleteError = (ErrorEnvelope);
+
+export type ListToolsApiV1TillithToolsGetResponse = (TillithToolsResponse_TillithToolList_);
+
+export type ListToolsApiV1TillithToolsGetError = (ErrorEnvelope);
+
+export type SetToolEnabledApiV1TillithToolsEnabledPatchData = {
+    body: TillithToolEnabled;
+    query: {
+        tool_name: string;
+    };
+};
+
+export type SetToolEnabledApiV1TillithToolsEnabledPatchResponse = (TillithToolsResponse_dict_);
+
+export type SetToolEnabledApiV1TillithToolsEnabledPatchError = (ErrorEnvelope);
+
+export type ListServersApiV1TillithMcpServersGetResponse = (TillithToolsResponse_TillithMcpServerList_);
+
+export type ListServersApiV1TillithMcpServersGetError = (ErrorEnvelope);
+
+export type CreateServerApiV1TillithMcpServersPostData = {
+    body: TillithMcpWrite;
+};
+
+export type CreateServerApiV1TillithMcpServersPostResponse = (TillithToolsResponse_TillithMcpServerView_);
+
+export type CreateServerApiV1TillithMcpServersPostError = (ErrorEnvelope);
+
+export type UpdateServerApiV1TillithMcpServersByNamePutData = {
+    body: TillithMcpWrite;
+    query: {
+        server_name: string;
+    };
+};
+
+export type UpdateServerApiV1TillithMcpServersByNamePutResponse = (TillithToolsResponse_TillithMcpServerView_);
+
+export type UpdateServerApiV1TillithMcpServersByNamePutError = (ErrorEnvelope);
+
+export type DeleteServerApiV1TillithMcpServersByNameDeleteData = {
+    query: {
+        server_name: string;
+    };
+};
+
+export type DeleteServerApiV1TillithMcpServersByNameDeleteResponse = (TillithToolsResponse_dict_);
+
+export type DeleteServerApiV1TillithMcpServersByNameDeleteError = (ErrorEnvelope);
+
+export type SetServerEnabledApiV1TillithMcpServersEnabledPatchData = {
+    body: TillithToolEnabled;
+    query: {
+        server_name: string;
+    };
+};
+
+export type SetServerEnabledApiV1TillithMcpServersEnabledPatchResponse = (TillithToolsResponse_TillithMcpServerView_);
+
+export type SetServerEnabledApiV1TillithMcpServersEnabledPatchError = (ErrorEnvelope);
+
+export type TestServerApiV1TillithMcpServersTestPostData = {
+    body: TillithMcpWrite;
+    query?: {
+        server_name?: (string | null);
+    };
+};
+
+export type TestServerApiV1TillithMcpServersTestPostResponse = (TillithToolsResponse_TillithMcpTestResult_);
+
+export type TestServerApiV1TillithMcpServersTestPostError = (ErrorEnvelope);
+
+export type GetTillithProviderSchemaResponse = ((SuccessEnvelope & {
+    data?: {
+        config_schema: {
+            [key: string]: unknown;
+        };
+    };
+}));
+
+export type GetTillithProviderSchemaError = (ErrorEnvelope);
+
+export type ListTillithProviderSourcesResponse = ((SuccessEnvelope & {
+    data?: {
+        provider_sources: Array<TillithPublicProviderConfig>;
+    };
+}));
+
+export type ListTillithProviderSourcesError = (ErrorEnvelope);
+
+export type CreateTillithProviderSourceData = {
+    body: TillithProviderWrite;
+};
+
+export type CreateTillithProviderSourceResponse = ((SuccessEnvelope & {
+    data?: {
+        id: string;
+    };
+}));
+
+export type CreateTillithProviderSourceError = (ErrorEnvelope);
+
+export type ListTillithProvidersResponse = ((SuccessEnvelope & {
+    data?: {
+        providers: Array<TillithPublicProviderConfig>;
+    };
+}));
+
+export type ListTillithProvidersError = (ErrorEnvelope);
+
+export type CreateTillithProviderData = {
+    body: TillithProviderWrite;
+};
+
+export type CreateTillithProviderResponse = ((SuccessEnvelope & {
+    data?: {
+        id: string;
+    };
+}));
+
+export type CreateTillithProviderError = (ErrorEnvelope);
+
+export type UpdateTillithProviderSourceData = {
+    body: TillithProviderWrite;
+    query: {
+        source_id: string;
+    };
+};
+
+export type UpdateTillithProviderSourceResponse = ((SuccessEnvelope & {
+    data?: {
+        id: string;
+    };
+}));
+
+export type UpdateTillithProviderSourceError = (ErrorEnvelope);
+
+export type DeleteTillithProviderSourceData = {
+    query: {
+        source_id: string;
+    };
+};
+
+export type DeleteTillithProviderSourceResponse = ((SuccessEnvelope & {
+    data?: {
+        id: string;
+    };
+}));
+
+export type DeleteTillithProviderSourceError = (ErrorEnvelope);
+
+export type ListTillithSourceModelsData = {
+    query: {
+        source_id: string;
+    };
+};
+
+export type ListTillithSourceModelsResponse = ((SuccessEnvelope & {
+    data?: {
+        provider_source_id: string;
+        models: Array<(string)>;
+    };
+}));
+
+export type ListTillithSourceModelsError = (ErrorEnvelope);
+
+export type UpdateTillithProviderData = {
+    body: TillithProviderWrite;
+    query: {
+        provider_id: string;
+    };
+};
+
+export type UpdateTillithProviderResponse = ((SuccessEnvelope & {
+    data?: {
+        id: string;
+    };
+}));
+
+export type UpdateTillithProviderError = (ErrorEnvelope);
+
+export type DeleteTillithProviderData = {
+    query: {
+        provider_id: string;
+    };
+};
+
+export type DeleteTillithProviderResponse = ((SuccessEnvelope & {
+    data?: {
+        id: string;
+    };
+}));
+
+export type DeleteTillithProviderError = (ErrorEnvelope);
+
+export type SetTillithProviderEnabledData = {
+    body: TillithProviderEnabled;
+    query: {
+        provider_id: string;
+    };
+};
+
+export type SetTillithProviderEnabledResponse = ((SuccessEnvelope & {
+    data?: {
+        id: string;
+    };
+}));
+
+export type SetTillithProviderEnabledError = (ErrorEnvelope);
+
+export type TestTillithProviderData = {
+    query: {
+        provider_id: string;
+    };
+};
+
+export type TestTillithProviderResponse = ((SuccessEnvelope & {
+    data?: {
+        id: string;
+        status: 'available' | 'unavailable';
+        error: (string) | null;
+    };
+}));
+
+export type TestTillithProviderError = (ErrorEnvelope);
+
+export type GetTillithSessionMetaData = {
+    query?: {
+        page?: number;
+        page_size?: number;
+        session_id?: string;
+    };
+};
+
+export type GetTillithSessionMetaResponse = ((SuccessEnvelope & {
+    data?: TillithSessionMetaPage;
+}));
+
+export type GetTillithSessionMetaError = (ErrorEnvelope);
+
+export type PatchTillithSessionMetaData = {
+    body: TillithSessionMetaPatch;
+};
+
+export type PatchTillithSessionMetaResponse = ((SuccessEnvelope & {
+    data?: TillithSessionMeta;
+}));
+
+export type PatchTillithSessionMetaError = (ErrorEnvelope);
+
+export type SearchTillithMessagesData = {
+    query: {
+        page?: number;
+        page_size?: number;
+        /**
+         * Nonblank literal search string; SQL wildcard characters have no special meaning.
+         */
+        q: string;
+        role?: 'user' | 'assistant';
+        session_id?: string;
+    };
+};
+
+export type SearchTillithMessagesResponse = ((SuccessEnvelope & {
+    data?: TillithSearchPage;
+}));
+
+export type SearchTillithMessagesError = (ErrorEnvelope);
+
+export type ListTillithMessageVersionsData = {
+    path: {
+        message_id: number;
+        session_id: string;
+    };
+};
+
+export type ListTillithMessageVersionsResponse = ((SuccessEnvelope & {
+    data?: TillithMessageVersions;
+}));
+
+export type ListTillithMessageVersionsError = (ErrorEnvelope);
+
+export type SelectTillithMessageVersionData = {
+    body: {
+        version_id: string;
+    };
+    path: {
+        message_id: number;
+        session_id: string;
+    };
+};
+
+export type SelectTillithMessageVersionResponse = ((SuccessEnvelope & {
+    data?: {
+        user_message_id: number;
+        version_id: string;
+    };
+}));
+
+export type SelectTillithMessageVersionError = (ErrorEnvelope);
+
+export type DeleteTillithMessageTurnData = {
+    path: {
+        message_id: number;
+        session_id: string;
+    };
+};
+
+export type DeleteTillithMessageTurnResponse = ((SuccessEnvelope & {
+    data?: {
+        deleted_message_ids: Array<(number)>;
+    };
+}));
+
+export type DeleteTillithMessageTurnError = (ErrorEnvelope);
+
+export type BranchTillithMessageData = {
+    path: {
+        message_id: number;
+        session_id: string;
+    };
+};
+
+export type BranchTillithMessageResponse = ((SuccessEnvelope & {
+    data?: {
+        session_id: string;
+        context_mode: "checkpoint";
+    };
+}));
+
+export type BranchTillithMessageError = (ErrorEnvelope);
+
+export type DeleteTillithMessageVersionData = {
+    path: {
+        message_id: number;
+        session_id: string;
+        version_id: string;
+    };
+};
+
+export type DeleteTillithMessageVersionResponse = ((SuccessEnvelope & {
+    data?: {
+        deleted_version_id: string;
+    };
+}));
+
+export type DeleteTillithMessageVersionError = (ErrorEnvelope);
 
 export type GetTillithProfileResponse = ((SuccessEnvelope & {
     data?: TillithProfile;
@@ -3934,3 +4806,213 @@ export type ReceivePlatformWebhookData = {
 export type ReceivePlatformWebhookResponse = (unknown);
 
 export type ReceivePlatformWebhookError = unknown;
+
+export type ListTillithPersonaOptionsResponse = ((TillithContextSuccessEnvelope & {
+    data: {
+        personas: Array<TillithPersonaOption>;
+    };
+}));
+
+export type ListTillithPersonaOptionsError = (ErrorEnvelope);
+
+export type GetTillithPersonaSettingsData = {
+    path: {
+        persona_id: string;
+    };
+};
+
+export type GetTillithPersonaSettingsResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithPersonaSettings;
+}));
+
+export type GetTillithPersonaSettingsError = (ErrorEnvelope);
+
+export type UpdateTillithPersonaSettingsData = {
+    body: TillithPersonaSettingsPatch;
+    path: {
+        persona_id: string;
+    };
+};
+
+export type UpdateTillithPersonaSettingsResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithPersonaSettings;
+}));
+
+export type UpdateTillithPersonaSettingsError = (ErrorEnvelope);
+
+export type ListTillithPersonaSessionsData = {
+    path: {
+        persona_id: string;
+    };
+};
+
+export type ListTillithPersonaSessionsResponse = ((TillithContextSuccessEnvelope & {
+    data: {
+        session_ids: Array<(string)>;
+    };
+}));
+
+export type ListTillithPersonaSessionsError = (ErrorEnvelope);
+
+export type GetTillithSessionContextData = {
+    path: {
+        session_id: string;
+    };
+};
+
+export type GetTillithSessionContextResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithContextState;
+}));
+
+export type GetTillithSessionContextError = (ErrorEnvelope);
+
+export type UpdateTillithSessionContextData = {
+    body: TillithContextPatch;
+    path: {
+        session_id: string;
+    };
+};
+
+export type UpdateTillithSessionContextResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithContextState;
+}));
+
+export type UpdateTillithSessionContextError = (ErrorEnvelope);
+
+export type ListTillithWorldbooksResponse = ((TillithContextSuccessEnvelope & {
+    data: {
+        worldbooks: Array<TillithWorldbookRecord>;
+    };
+}));
+
+export type ListTillithWorldbooksError = (ErrorEnvelope);
+
+export type CreateTillithWorldbookData = {
+    body: TillithWorldbookWrite;
+};
+
+export type CreateTillithWorldbookResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithWorldbookRecord;
+}));
+
+export type CreateTillithWorldbookError = (ErrorEnvelope);
+
+export type ImportTillithWorldbooksData = {
+    body: TillithWorldbookImport;
+};
+
+export type ImportTillithWorldbooksResponse = ((TillithContextSuccessEnvelope & {
+    data: {
+        worldbooks: Array<TillithWorldbookRecord>;
+    };
+}));
+
+export type ImportTillithWorldbooksError = (ErrorEnvelope);
+
+export type ExportTillithWorldbookData = {
+    path: {
+        book_id: string;
+    };
+};
+
+export type ExportTillithWorldbookResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithWorldbookImport;
+}));
+
+export type ExportTillithWorldbookError = (ErrorEnvelope);
+
+export type UpdateTillithWorldbookData = {
+    body: TillithWorldbookWrite;
+    path: {
+        book_id: string;
+    };
+};
+
+export type UpdateTillithWorldbookResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithWorldbookRecord;
+}));
+
+export type UpdateTillithWorldbookError = (ErrorEnvelope);
+
+export type DeleteTillithWorldbookData = {
+    path: {
+        book_id: string;
+    };
+};
+
+export type DeleteTillithWorldbookResponse = ((TillithContextSuccessEnvelope & {
+    data: {
+        id: string;
+    };
+}));
+
+export type DeleteTillithWorldbookError = (ErrorEnvelope);
+
+export type ListTillithMemoriesData = {
+    query?: {
+        persona_id?: (string | null);
+        q?: string;
+        trashed?: boolean;
+    };
+};
+
+export type ListTillithMemoriesResponse = ((TillithContextSuccessEnvelope & {
+    data: {
+        memories: Array<TillithMemoryRecord>;
+    };
+}));
+
+export type ListTillithMemoriesError = (ErrorEnvelope);
+
+export type CreateTillithMemoryData = {
+    body: TillithMemoryWrite;
+};
+
+export type CreateTillithMemoryResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithMemoryRecord;
+}));
+
+export type CreateTillithMemoryError = (ErrorEnvelope);
+
+export type UpdateTillithMemoryData = {
+    body: TillithMemoryPatch;
+    path: {
+        memory_id: string;
+    };
+};
+
+export type UpdateTillithMemoryResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithMemoryRecord;
+}));
+
+export type UpdateTillithMemoryError = (ErrorEnvelope);
+
+export type TrashTillithMemoryData = {
+    path: {
+        memory_id: string;
+    };
+};
+
+export type TrashTillithMemoryResponse = ((TillithContextSuccessEnvelope & {
+    data: TillithMemoryRecord;
+}));
+
+export type TrashTillithMemoryError = (ErrorEnvelope);
+
+export type GetTillithContextSourcesData = {
+    path: {
+        session_id: string;
+    };
+    query?: {
+        checkpoint_id?: (string | null);
+        run_id?: (string | null);
+    };
+};
+
+export type GetTillithContextSourcesResponse = ((TillithContextSuccessEnvelope & {
+    data: {
+        sources: Array<TillithContextSources>;
+    };
+}));
+
+export type GetTillithContextSourcesError = (ErrorEnvelope);

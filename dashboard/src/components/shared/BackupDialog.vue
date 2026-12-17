@@ -182,6 +182,14 @@
                                 <div v-for="(warning, idx) in checkResult.warnings" :key="idx">{{ warning }}</div>
                             </v-alert>
 
+                            <v-radio-group v-model="importMode" class="mb-2" hide-details>
+                                <v-radio value="merge" :label="t('features.settings.backup.import.modeMerge')" />
+                                <v-radio value="replace" :label="t('features.settings.backup.import.modeReplace')" />
+                            </v-radio-group>
+                            <p v-if="importMode === 'merge'" class="text-body-2 text-medium-emphasis mb-2">
+                                {{ t('features.settings.backup.import.modeHint') }}
+                            </p>
+
                             <div class="d-flex justify-center align-center mt-4" style="gap: 16px;">
                                 <v-btn
                                     color="grey-darken-1"
@@ -194,7 +202,7 @@
                                 </v-btn>
                                 <v-btn
                                     v-if="checkResult?.can_import"
-                                    color="error"
+                                    :color="importMode === 'merge' ? 'primary' : 'error'"
                                     size="large"
                                     variant="tonal"
                                     @click="confirmImport"
@@ -403,6 +411,7 @@ const exportError = ref('')
 
 // 导入状态
 const importStatus = ref('idle') // idle, uploading, confirm, processing, completed, failed
+const importMode = ref('merge') // merge keeps existing data; replace clears it first
 const importFile = ref(null)
 const importTaskId = ref(null)
 const importProgress = ref({ current: 0, total: 100, message: '' })
@@ -641,7 +650,7 @@ const confirmImport = async () => {
     importProgress.value = { current: 0, total: 100, message: '' }
 
     try {
-        const response = await backupApi.import(uploadedFilename.value, true)
+        const response = await backupApi.import(uploadedFilename.value, true, importMode.value)
 
         if (response.data.status === 'ok') {
             importTaskId.value = response.data.data.task_id

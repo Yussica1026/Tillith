@@ -29,6 +29,16 @@ from .stats import router as stats_router
 from .subagents import router as subagents_router
 from .t2i import router as t2i_router
 from .tillith import router as tillith_router
+from .tillith_context import router as tillith_context_router
+from .tillith_devices import router as tillith_devices_router
+from .tillith_favorites import router as tillith_favorites_router
+from .tillith_life import router as tillith_life_router
+from .tillith_messages import router as tillith_messages_router
+from .tillith_providers import router as tillith_providers_router
+from .tillith_schedules import router as tillith_schedules_router
+from .tillith_tool_audit import router as tillith_tool_audit_router
+from .tillith_tools import router as tillith_tools_router
+from .tillith_web_search import router as tillith_web_search_router
 from .tools import router as tools_router
 from .updates import router as updates_router
 
@@ -65,6 +75,16 @@ def build_api_router() -> APIRouter:
         open_api_router,
         live_chat_router,
         tillith_router,
+        tillith_context_router,
+        tillith_devices_router,
+        tillith_favorites_router,
+        tillith_life_router,
+        tillith_messages_router,
+        tillith_providers_router,
+        tillith_schedules_router,
+        tillith_tool_audit_router,
+        tillith_tools_router,
+        tillith_web_search_router,
     )
     for child_router in child_routers:
         for route in child_router.routes:

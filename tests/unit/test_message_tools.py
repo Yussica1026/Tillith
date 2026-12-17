@@ -356,7 +356,9 @@ async def test_restricted_role_cannot_send_arbitrary_local_absolute_file(
     tool = SendMessageToUserTool()
     ctx = _make_context(
         role=role,
-        local_permissions={role: {"filesystem_scope": scope, "allow_execution": False}} if scope else None,
+        local_permissions={role: {"filesystem_scope": scope, "allow_execution": False}}
+        if scope
+        else None,
     )
     secret_path = tmp_path / "secret.txt"
     secret_path.write_text("secret", encoding="utf-8")
@@ -595,3 +597,15 @@ async def test_send_message_local_runtime_skips_sandbox_file_probe(
 
     with pytest.raises(FileNotFoundError):
         await tool._resolve_path_from_sandbox(ctx, "host-only.txt")
+
+
+@pytest.mark.asyncio
+async def test_member_cannot_send_to_other_session_when_sandbox_admin_off():
+    tool = SendMessageToUserTool()
+    ctx = _make_context(role="member", require_admin=False)
+    msg = [{"type": "plain", "text": "hello"}]
+    result = await tool.call(ctx, messages=msg, session="feishu:GroupMessage:oc_other")
+    assert result.startswith("error: Permission denied.")
+    ctx.context.context.send_message.assert_not_awaited()
+    # A bare id of the member's own session is still allowed.
+    assert "Message sent" in await tool.call(ctx, messages=msg, session="oc_xxx")

@@ -98,6 +98,1593 @@ tags:
   - name: Webhooks
 
 paths:
+  /api/v1/tillith/devices:
+    post:
+      tags:
+      - Tillith
+      summary: Register
+      operationId: register_api_v1_tillith_devices_post
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  message:
+                    type:
+                    - string
+                    - 'null'
+                  data:
+                    type: object
+                    properties:
+                      registered:
+                        type: boolean
+                        const: true
+                    required:
+                    - registered
+                    additionalProperties: false
+                required:
+                - status
+                - data
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: chat
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithDeviceEnrollment'
+  /api/v1/tillith/devices/{device_id}:
+    delete:
+      tags:
+      - Tillith
+      summary: Revoke
+      operationId: revoke_api_v1_tillith_devices__device_id__delete
+      parameters:
+      - name: device_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Device Id
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  message:
+                    type:
+                    - string
+                    - 'null'
+                  data:
+                    type: object
+                    additionalProperties: false
+                required:
+                - status
+                - data
+                additionalProperties: false
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: chat
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/schedules:
+    get:
+      tags:
+      - Tillith
+      summary: List Schedules
+      operationId: list_schedules_api_v1_tillith_schedules_get
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  message:
+                    type:
+                    - string
+                    - 'null'
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/TillithScheduleView'
+                    required:
+                    - items
+                    additionalProperties: false
+                required:
+                - status
+                - data
+                additionalProperties: false
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: chat
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+    post:
+      tags:
+      - Tillith
+      summary: Add Schedule
+      operationId: add_schedule_api_v1_tillith_schedules_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleInput'
+        required: true
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  message:
+                    type:
+                    - string
+                    - 'null'
+                  data:
+                    $ref: '#/components/schemas/TillithScheduleView'
+                required:
+                - status
+                - data
+                additionalProperties: false
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: chat
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/schedules/{job_id}:
+    delete:
+      tags:
+      - Tillith
+      summary: Delete Schedule
+      operationId: delete_schedule_api_v1_tillith_schedules__job_id__delete
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  message:
+                    type:
+                    - string
+                    - 'null'
+                  data:
+                    type: object
+                    additionalProperties: false
+                required:
+                - status
+                - data
+                additionalProperties: false
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '503':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: chat
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/life/{persona_id}/entries:
+    get:
+      tags:
+      - Tillith Life
+      summary: List Entries
+      operationId: list_entries_api_v1_tillith_life__persona_id__entries_get
+      parameters:
+      - name: persona_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Persona Id
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  message:
+                    type:
+                    - string
+                    - 'null'
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/TillithLifeEntry'
+                    required:
+                    - items
+                    additionalProperties: false
+                required:
+                - status
+                - data
+                additionalProperties: false
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: chat
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+    post:
+      tags:
+      - Tillith Life
+      summary: Create Entry
+      operationId: create_entry_api_v1_tillith_life__persona_id__entries_post
+      parameters:
+      - name: persona_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Persona Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntryWrite'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  message:
+                    type:
+                    - string
+                    - 'null'
+                  data:
+                    $ref: '#/components/schemas/TillithLifeEntry'
+                required:
+                - status
+                - data
+                additionalProperties: false
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: chat
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/life/{persona_id}/entries/{entry_id}:
+    patch:
+      tags:
+      - Tillith Life
+      summary: Update Entry
+      operationId: update_entry_api_v1_tillith_life__persona_id__entries__entry_id__patch
+      parameters:
+      - name: persona_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Persona Id
+      - name: entry_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Entry Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EntryPatch'
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  message:
+                    type:
+                    - string
+                    - 'null'
+                  data:
+                    $ref: '#/components/schemas/TillithLifeEntry'
+                required:
+                - status
+                - data
+                additionalProperties: false
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: chat
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+    delete:
+      tags:
+      - Tillith Life
+      summary: Delete Entry
+      operationId: delete_entry_api_v1_tillith_life__persona_id__entries__entry_id__delete
+      parameters:
+      - name: persona_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Persona Id
+      - name: entry_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Entry Id
+      responses:
+        '200':
+          description: Successful operation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    const: ok
+                  message:
+                    type:
+                    - string
+                    - 'null'
+                  data:
+                    type: object
+                    additionalProperties: false
+                required:
+                - status
+                - data
+                additionalProperties: false
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: chat
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/tools:
+    get:
+      tags:
+      - Tillith Tools
+      summary: List Tools
+      operationId: list_tools_api_v1_tillith_tools_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillithToolsResponse_TillithToolList_'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: mcp
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/tools/enabled:
+    patch:
+      tags:
+      - Tillith Tools
+      summary: Set Tool Enabled
+      operationId: set_tool_enabled_api_v1_tillith_tools_enabled_patch
+      parameters:
+      - name: tool_name
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          title: Tool Name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithToolEnabled'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillithToolsResponse_dict_'
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: mcp
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/mcp/servers:
+    get:
+      tags:
+      - Tillith Tools
+      summary: List Servers
+      operationId: list_servers_api_v1_tillith_mcp_servers_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillithToolsResponse_TillithMcpServerList_'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: mcp
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+    post:
+      tags:
+      - Tillith Tools
+      summary: Create Server
+      operationId: create_server_api_v1_tillith_mcp_servers_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithMcpWrite'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillithToolsResponse_TillithMcpServerView_'
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: mcp
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/mcp/servers/by-name:
+    put:
+      tags:
+      - Tillith Tools
+      summary: Update Server
+      operationId: update_server_api_v1_tillith_mcp_servers_by_name_put
+      parameters:
+      - name: server_name
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          title: Server Name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithMcpWrite'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillithToolsResponse_TillithMcpServerView_'
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: mcp
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+    delete:
+      tags:
+      - Tillith Tools
+      summary: Delete Server
+      operationId: delete_server_api_v1_tillith_mcp_servers_by_name_delete
+      parameters:
+      - name: server_name
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          title: Server Name
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillithToolsResponse_dict_'
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: mcp
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/mcp/servers/enabled:
+    patch:
+      tags:
+      - Tillith Tools
+      summary: Set Server Enabled
+      operationId: set_server_enabled_api_v1_tillith_mcp_servers_enabled_patch
+      parameters:
+      - name: server_name
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          title: Server Name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithToolEnabled'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillithToolsResponse_TillithMcpServerView_'
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: mcp
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/mcp/servers/test:
+    post:
+      tags:
+      - Tillith Tools
+      summary: Test Server
+      operationId: test_server_api_v1_tillith_mcp_servers_test_post
+      parameters:
+      - name: server_name
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 200
+          - type: 'null'
+          title: Server Name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithMcpWrite'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TillithToolsResponse_TillithMcpTestResult_'
+        '422':
+          $ref: '#/components/responses/Error'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+      x-astrbot-scope: mcp
+      security:
+      - ApiKeyAuth: []
+      - BearerAuth: []
+  /api/v1/tillith/providers/schema:
+    get:
+      tags:
+      - Tillith
+      summary: Read credential-free provider form definitions
+      operationId: getTillithProviderSchema
+      x-astrbot-scope: provider
+      description: Returns definitions and blank credential templates only. No configured provider or source
+        is included. Does not contact providers.
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - config_schema
+                      properties:
+                        config_schema:
+                          type: object
+                          additionalProperties: true
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/tillith/provider-sources:
+    get:
+      tags:
+      - Tillith
+      summary: List provider sources without credentials
+      operationId: listTillithProviderSources
+      x-astrbot-scope: provider
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - provider_sources
+                      properties:
+                        provider_sources:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/TillithPublicProviderConfig'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+      - Tillith
+      summary: Create a provider source
+      operationId: createTillithProviderSource
+      x-astrbot-scope: provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithProviderWrite'
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data: &id001
+                      type: object
+                      required:
+                      - id
+                      properties:
+                        id:
+                          type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/tillith/providers:
+    get:
+      tags:
+      - Tillith
+      summary: List unmerged model configurations without credentials
+      operationId: listTillithProviders
+      x-astrbot-scope: provider
+      description: Source inheritance is represented by provider_source_id. Source credentials are not copied
+        into model configuration. No model list refresh is performed.
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - providers
+                      properties:
+                        providers:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/TillithPublicProviderConfig'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    post:
+      tags:
+      - Tillith
+      summary: Create a configured model
+      operationId: createTillithProvider
+      x-astrbot-scope: provider
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithProviderWrite'
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data: *id001
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/tillith/provider-sources/by-id:
+    put:
+      tags:
+      - Tillith
+      summary: Update a source while preserving blank credentials
+      operationId: updateTillithProviderSource
+      x-astrbot-scope: provider
+      description: Merge explicitly supplied fields with the existing configuration. Omitted or blank credentials,
+        including empty lists and header objects, retain existing server values. This endpoint does not
+        clear credentials.
+      parameters:
+      - name: source_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithProviderWrite'
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data: *id001
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags:
+      - Tillith
+      summary: Delete a source and its linked models
+      operationId: deleteTillithProviderSource
+      x-astrbot-scope: provider
+      parameters:
+      - name: source_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data: *id001
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/tillith/provider-sources/models:
+    get:
+      tags:
+      - Tillith
+      summary: Explicitly fetch the source model list
+      operationId: listTillithSourceModels
+      x-astrbot-scope: provider
+      description: Contacts the selected provider only when explicitly invoked.
+      parameters:
+      - name: source_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - provider_source_id
+                      - models
+                      properties:
+                        provider_source_id:
+                          type: string
+                        models:
+                          type: array
+                          items:
+                            type: string
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/tillith/providers/by-id:
+    put:
+      tags:
+      - Tillith
+      summary: Update a model while preserving blank credentials
+      operationId: updateTillithProvider
+      x-astrbot-scope: provider
+      parameters:
+      - name: provider_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithProviderWrite'
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data: *id001
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+    delete:
+      tags:
+      - Tillith
+      summary: Delete a configured model
+      operationId: deleteTillithProvider
+      x-astrbot-scope: provider
+      parameters:
+      - name: provider_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data: *id001
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/tillith/providers/enabled:
+    patch:
+      tags:
+      - Tillith
+      summary: Enable or disable a configured model
+      operationId: setTillithProviderEnabled
+      x-astrbot-scope: provider
+      parameters:
+      - name: provider_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithProviderEnabled'
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data: *id001
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/tillith/providers/test:
+    post:
+      tags:
+      - Tillith
+      summary: Explicitly test a configured model
+      operationId: testTillithProvider
+      x-astrbot-scope: provider
+      description: Makes a real provider test request which may be billable. Only invoke after the user
+        requests a test. Error text is reduced to credential-free diagnostic categories.
+      parameters:
+      - name: provider_id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+      responses:
+        '200':
+          description: Successful provider operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/SuccessEnvelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - id
+                      - status
+                      - error
+                      properties:
+                        id:
+                          type: string
+                        status:
+                          type: string
+                          enum:
+                          - available
+                          - unavailable
+                        error:
+                          type:
+                          - string
+                          - 'null'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+  /api/v1/tillith/session-meta:
+    get:
+      tags: [Tillith]
+      summary: List owned session flags
+      description: Return live owned sessions with persisted pinned, starred and archived flags. Unset flags default to false. Ordered by pinned first, then session activity. Missing or foreign explicit session IDs return the same 404.
+      operationId: getTillithSessionMeta
+      x-astrbot-scope: chat
+      parameters:
+        - {name: session_id, in: query, schema: {type: string, minLength: 1, maxLength: 100}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}
+        - {name: page_size, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+      responses:
+        "200":
+          description: Bounded page of live owned sessions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/TillithSessionMetaPage"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags: [Tillith]
+      summary: Update owned session flags
+      description: Update only supplied boolean flags. At least one flag is required; nulls, coerced booleans and unknown fields are rejected. Ownership comes exclusively from authentication. No session is created by this operation.
+      operationId: patchTillithSessionMeta
+      x-astrbot-scope: chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TillithSessionMetaPatch"
+      responses:
+        "200":
+          description: Persisted metadata
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/TillithSessionMeta"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/tillith/search:
+    get:
+      tags: [Tillith]
+      summary: Search visible messages in owned sessions
+      description: Literal substring search over complete plain-text message parts, excluding reasoning, tool data and attachment metadata. ASCII case is ignored. Results contain at most 500 text characters with optional ellipses around a match, newest message first. Deleted and foreign sessions never appear. No FTS extension is required.
+      operationId: searchTillithMessages
+      x-astrbot-scope: chat
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 200}, description: Nonblank literal search string; SQL wildcard characters have no special meaning.}
+        - {name: role, in: query, schema: {type: string, enum: [user, assistant]}}
+        - {name: session_id, in: query, schema: {type: string, minLength: 1, maxLength: 100}}
+        - {name: page, in: query, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}
+        - {name: page_size, in: query, schema: {type: integer, minimum: 1, maximum: 50, default: 20}}
+      responses:
+        "200":
+          description: Bounded page of matching visible-message snippets
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/TillithSearchPage"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "422":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/tillith/sessions/{session_id}/messages/{message_id}/versions:
+    parameters:
+      - {name: session_id, in: path, required: true, schema: {type: string}}
+      - {name: message_id, in: path, required: true, schema: {type: integer}}
+    get:
+      tags: [Tillith]
+      summary: List saved response versions for an owned turn
+      description: Snapshot the current persisted turn and list its saved versions. can_select is false for older turns; branch those turns before restoring a version. Internal model context is not returned. Legacy messages without a checkpoint cannot be versioned.
+      operationId: listTillithMessageVersions
+      x-astrbot-scope: chat
+      responses:
+        "200":
+          description: Current and saved versions
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        $ref: "#/components/schemas/TillithMessageVersions"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/tillith/sessions/{session_id}/messages/{message_id}/version:
+    parameters:
+      - {name: session_id, in: path, required: true, schema: {type: string}}
+      - {name: message_id, in: path, required: true, schema: {type: integer}}
+    post:
+      tags: [Tillith]
+      summary: Restore a saved version of the latest owned turn
+      description: Restore visible messages and model context together. Reject restoration while a response is running or when later turns exist. Re-read session history after success because restored assistant rows receive new IDs.
+      operationId: selectTillithMessageVersion
+      x-astrbot-scope: chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version_id]
+              properties:
+                version_id: {type: string, minLength: 1, maxLength: 100}
+      responses:
+        "200":
+          description: Restored version identifiers
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [user_message_id, version_id]
+                        properties:
+                          user_message_id: {type: integer}
+                          version_id: {type: string}
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/tillith/sessions/{session_id}/messages/{message_id}/turn:
+    parameters:
+      - {name: session_id, in: path, required: true, schema: {type: string}}
+      - {name: message_id, in: path, required: true, schema: {type: integer}}
+    delete:
+      tags: [Tillith]
+      summary: Delete an owned message turn and all its saved versions
+      description: Remove the whole checkpoint turn, including its user message and assistant/tool-linked display rows, from visible history and model context. This is not a single bubble deletion. Reject while a response is active.
+      operationId: deleteTillithMessageTurn
+      x-astrbot-scope: chat
+      responses:
+        "200":
+          description: Deleted history record IDs
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [deleted_message_ids]
+                        properties:
+                          deleted_message_ids:
+                            type: array
+                            items: {type: integer}
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/tillith/sessions/{session_id}/messages/{message_id}/branch:
+    parameters:
+      - {name: session_id, in: path, required: true, schema: {type: string}}
+      - {name: message_id, in: path, required: true, schema: {type: integer}}
+    post:
+      tags: [Tillith]
+      summary: Create an owned session through a selected assistant turn
+      description: Copy visible history and checkpoint context through the complete selected turn into a new session. Tool call/result pairs remain together. Requires a persisted assistant response with checkpoint information; this is separate from upstream side threads.
+      operationId: branchTillithMessage
+      x-astrbot-scope: chat
+      responses:
+        "200":
+          description: New session identifier
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [session_id, context_mode]
+                        properties:
+                          session_id: {type: string}
+                          context_mode: {type: string, const: checkpoint}
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /api/v1/tillith/sessions/{session_id}/messages/{message_id}/versions/{version_id}:
+    parameters:
+      - {name: session_id, in: path, required: true, schema: {type: string}}
+      - {name: message_id, in: path, required: true, schema: {type: integer}}
+      - {name: version_id, in: path, required: true, schema: {type: string}}
+    delete:
+      tags: [Tillith]
+      summary: Delete an inactive saved version of an owned turn
+      description: The active version cannot be deleted through this endpoint. Select another version first, or explicitly delete the complete turn. Reject while a response is active.
+      operationId: deleteTillithMessageVersion
+      x-astrbot-scope: chat
+      responses:
+        "200":
+          description: Deleted saved version identifier
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        required: [deleted_version_id]
+                        properties:
+                          deleted_version_id: {type: string}
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
   /api/v1/tillith/profile:
     get:
       tags: [Tillith]
@@ -5416,6 +7003,814 @@ paths:
         "200":
           description: Webhook accepted
 
+  /api/v1/tillith/persona-options:
+    get:
+      tags:
+      - Tillith
+      summary: Persona Options
+      operationId: listTillithPersonaOptions
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - personas
+                      properties:
+                        personas:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/TillithPersonaOption'
+                      additionalProperties: false
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: List stable persona IDs and owner display names/default choices without system prompts.
+        Global persona administration uses the existing persona-scoped endpoints.
+      x-astrbot-scope: chat
+  /api/v1/tillith/persona-settings/{persona_id}:
+    get:
+      tags:
+      - Tillith
+      summary: Get Persona Settings
+      operationId: getTillithPersonaSettings
+      parameters:
+      - name: persona_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Persona Id
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithPersonaSettings'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Read preferences for the authenticated chat identity. Empty display_name uses persona_id;
+        null model/configuration defaults follow the core.
+      x-astrbot-scope: chat
+    patch:
+      tags:
+      - Tillith
+      summary: Patch Persona Settings
+      operationId: updateTillithPersonaSettings
+      parameters:
+      - name: persona_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Persona Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithPersonaSettingsPatch'
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithPersonaSettings'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Merge owner preferences without renaming persona_id. Configuration and provider defaults
+        must be present in local chat-options. No provider request is made. Existing session choices are
+        not changed.
+      x-astrbot-scope: chat
+  /api/v1/tillith/personas/{persona_id}/sessions:
+    get:
+      tags:
+      - Tillith
+      summary: Persona Sessions
+      operationId: listTillithPersonaSessions
+      parameters:
+      - name: persona_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Persona Id
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - session_ids
+                      properties:
+                        session_ids:
+                          type: array
+                          items:
+                            type: string
+                      additionalProperties: false
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: List up to 1000 live owned webchat sessions explicitly bound to this persona, ordered
+        by session update time and stable row order descending.
+      x-astrbot-scope: chat
+  /api/v1/tillith/sessions/{session_id}/context:
+    get:
+      tags:
+      - Tillith
+      summary: Get Session Context
+      operationId: getTillithSessionContext
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithContextState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Read only the authenticated owner session binding. Defaults contain no explicit persona
+        or worldbooks and disable memory recall/tools.
+      x-astrbot-scope: chat
+    patch:
+      tags:
+      - Tillith
+      summary: Patch Session Context
+      operationId: updateTillithSessionContext
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithContextPatch'
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithContextState'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Merge explicitly supplied context fields. Only persona_id accepts null. Reject changes
+        while a response is active and persona changes after history exists. Worldbooks must belong to the
+        same chat identity.
+      x-astrbot-scope: chat
+  /api/v1/tillith/worldbooks:
+    get:
+      tags:
+      - Tillith
+      summary: List Worldbooks
+      operationId: listTillithWorldbooks
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - worldbooks
+                      properties:
+                        worldbooks:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/TillithWorldbookRecord'
+                      additionalProperties: false
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: List complete worldbooks owned by the authenticated chat identity.
+      x-astrbot-scope: chat
+    post:
+      tags:
+      - Tillith
+      summary: Create Worldbook
+      operationId: createTillithWorldbook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithWorldbookWrite'
+        required: true
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithWorldbookRecord'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Create an owned worldbook; submitted entry IDs are discarded and fresh IDs allocated.
+        Regex activation accepts a bounded subset, without groups, alternatives, lookarounds or backreferences.
+      x-astrbot-scope: chat
+  /api/v1/tillith/worldbooks/import:
+    post:
+      tags:
+      - Tillith
+      summary: Import Worldbooks
+      operationId: importTillithWorldbooks
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithWorldbookImport'
+        required: true
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - worldbooks
+                      properties:
+                        worldbooks:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/TillithWorldbookRecord'
+                      additionalProperties: false
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Import version 1 worldbooks with fresh book/entry identities. Each book is saved atomically;
+        imports create new books rather than replacing existing ones.
+      x-astrbot-scope: chat
+  /api/v1/tillith/worldbooks/{book_id}/export:
+    get:
+      tags:
+      - Tillith
+      summary: Export Worldbook
+      operationId: exportTillithWorldbook
+      parameters:
+      - name: book_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Book Id
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithWorldbookImport'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Export one owned worldbook as a version 1 import-compatible object. Contains user-authored
+        book content, but no API credentials, private logs or unrelated persona data.
+      x-astrbot-scope: chat
+  /api/v1/tillith/worldbooks/{book_id}:
+    put:
+      tags:
+      - Tillith
+      summary: Update Worldbook
+      operationId: updateTillithWorldbook
+      parameters:
+      - name: book_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Book Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithWorldbookWrite'
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithWorldbookRecord'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Atomically replace an owned book and its entry list. Existing entry IDs must belong to
+        this book; omitted IDs create new entries.
+      x-astrbot-scope: chat
+    delete:
+      tags:
+      - Tillith
+      summary: Delete Worldbook
+      operationId: deleteTillithWorldbook
+      parameters:
+      - name: book_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Book Id
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - id
+                      properties:
+                        id:
+                          type: string
+                      additionalProperties: false
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Delete an owned book and entries, removing the book from the same owner session bindings.
+        Previously recorded injection evidence remains a historical snapshot.
+      x-astrbot-scope: chat
+  /api/v1/tillith/memories:
+    get:
+      tags:
+      - Tillith
+      summary: List Memories
+      operationId: listTillithMemories
+      parameters:
+      - name: persona_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Persona Id
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 200
+          default: ''
+          title: Q
+      - name: trashed
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Trashed
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - memories
+                      properties:
+                        memories:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/TillithMemoryRecord'
+                      additionalProperties: false
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: List owned manual memories, optionally filtered by persona, substring and trash state.
+        Invalidated memories remain visible for review but are excluded from recall.
+      x-astrbot-scope: chat
+    post:
+      tags:
+      - Tillith
+      summary: Create Memory
+      operationId: createTillithMemory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithMemoryWrite'
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithMemoryRecord'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Create a memory for an existing persona. A source message must belong to an owned session
+        bound to that persona. No automatic summary or embedding request is made.
+      x-astrbot-scope: chat
+  /api/v1/tillith/memories/{memory_id}:
+    patch:
+      tags:
+      - Tillith
+      summary: Update Memory
+      operationId: updateTillithMemory
+      parameters:
+      - name: memory_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Memory Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TillithMemoryPatch'
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithMemoryRecord'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Update owned text/type/star/trash state. Explicitly replacing text clears invalidation
+        and detaches the old source message, treating it as a manually confirmed memory. Setting trashed=false
+        restores a memory.
+      x-astrbot-scope: chat
+    delete:
+      tags:
+      - Tillith
+      summary: Trash Memory
+      operationId: trashTillithMemory
+      parameters:
+      - name: memory_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Memory Id
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TillithMemoryRecord'
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Move an owned memory to the trash. This is reversible through PATCH and does not permanently
+        erase the record.
+      x-astrbot-scope: chat
+  /api/v1/tillith/sessions/{session_id}/context-sources:
+    get:
+      tags:
+      - Tillith
+      summary: Context Sources
+      operationId: getTillithContextSources
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Session Id
+      - name: checkpoint_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Checkpoint Id
+      - name: run_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Run Id
+      responses:
+        '200':
+          description: Successful owned context operation
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/TillithContextSuccessEnvelope'
+                - type: object
+                  required:
+                  - data
+                  properties:
+                    data:
+                      type: object
+                      required:
+                      - sources
+                      properties:
+                        sources:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/TillithContextSources'
+                      additionalProperties: false
+        '400':
+          $ref: '#/components/responses/Error'
+        '401':
+          $ref: '#/components/responses/Error'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+      description: Return up to 100 newest recorded actual injections for an owned live session, optionally
+        selecting a checkpoint or run. Includes exact injected user-authored content. Archived checkpoint
+        sources remain queryable; the context_sources WebSocket event carries the same item shape.
+      x-astrbot-scope: chat
 components:
   securitySchemes:
     ApiKeyAuth:
@@ -5633,6 +8028,628 @@ components:
         type: string
 
   schemas:
+    EntryPatch:
+      properties:
+        text:
+          title: Text
+          type: string
+          maxLength: 8000
+          minLength: 1
+        day:
+          title: Day
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+        ai_visible:
+          title: Ai Visible
+          type: boolean
+      additionalProperties: false
+      type: object
+      title: EntryPatch
+      description: Supply at least one non-null field. Only visibility can be edited for AI-authored entries.
+        Shared diaries cannot be marked private on the server.
+      minProperties: 1
+    EntryWrite:
+      properties:
+        category:
+          type: string
+          enum:
+          - board
+          - diary
+          - expense
+          - diet
+          - cycle
+          - daily
+          - memo
+          - anniversary
+          title: Category
+        text:
+          type: string
+          maxLength: 8000
+          minLength: 1
+          title: Text
+        day:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          title: Day
+        ai_visible:
+          type: boolean
+          title: Ai Visible
+          default: false
+        parent_id:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+          - type: 'null'
+          title: Parent Id
+      additionalProperties: false
+      type: object
+      required:
+      - category
+      - text
+      - day
+      title: EntryWrite
+      description: Create an owned entry. Shared diary entries must set ai_visible to true. Replies may only
+        target a root board post for the same owner and persona. Private diaries stay on the device.
+    ScheduleInput:
+      properties:
+        session_id:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Session Id
+        kind:
+          type: string
+          enum:
+          - message
+          - wake
+          title: Kind
+        note:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Note
+        at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: At
+        daily:
+          anyOf:
+          - type: string
+            pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          - type: 'null'
+          title: Daily
+        timezone:
+          type: string
+          maxLength: 96
+          minLength: 1
+          title: Timezone
+          default: UTC
+      additionalProperties: false
+      type: object
+      required:
+      - session_id
+      - kind
+      - note
+      title: ScheduleInput
+      description: Exactly one of at (a future date with a UTC offset) and daily (local time in the IANA timezone)
+        must be supplied.
+    TillithDeviceEnrollment:
+      type: object
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+          minLength: 16
+          maxLength: 4096
+          pattern: ^[!-~]+$
+          writeOnly: true
+        owner:
+          type: string
+      required:
+      - device_id
+      - token
+      - owner
+      additionalProperties: false
+    TillithScheduleView:
+      type: object
+      properties:
+        id:
+          type: string
+        session_id:
+          type: string
+          maxLength: 100
+          minLength: 1
+          title: Session Id
+        note:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Note
+        kind:
+          type: string
+          enum:
+          - message
+          - wake
+          title: Kind
+        at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: At
+        daily:
+          anyOf:
+          - type: string
+            pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+          - type: 'null'
+          title: Daily
+        timezone:
+          type: string
+          maxLength: 96
+          minLength: 1
+          title: Timezone
+          default: UTC
+        enabled:
+          type: boolean
+      required:
+      - id
+      - session_id
+      - note
+      - kind
+      - at
+      - daily
+      - timezone
+      - enabled
+      additionalProperties: false
+    TillithLifeEntry:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        category:
+          type: string
+          enum:
+          - board
+          - diary
+          - expense
+          - diet
+          - cycle
+          - daily
+          - memo
+          - anniversary
+          title: Category
+        text:
+          type: string
+          maxLength: 8000
+          minLength: 1
+          title: Text
+        day:
+          type: string
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          title: Day
+        ai_visible:
+          type: boolean
+          title: Ai Visible
+          default: false
+        parent_id:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+          - type: 'null'
+          title: Parent Id
+        author:
+          type: string
+          enum:
+          - user
+          - ai
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - category
+      - text
+      - day
+      - ai_visible
+      - parent_id
+      - author
+      - created_at
+      additionalProperties: false
+    TillithMcpServerList:
+      properties:
+        persona_tool_bindings:
+          type: boolean
+          const: true
+          title: Persona Tool Bindings
+        servers:
+          items:
+            $ref: '#/components/schemas/TillithMcpServerView'
+          type: array
+          title: Servers
+      type: object
+      required:
+      - persona_tool_bindings
+      - servers
+      title: TillithMcpServerList
+    TillithMcpServerView:
+      properties:
+        name:
+          type: string
+          title: Name
+        active:
+          type: boolean
+          title: Active
+        connected:
+          type: boolean
+          title: Connected
+        transport:
+          type: string
+          enum:
+          - streamable_http
+          - sse
+          - stdio
+          - unsupported
+          title: Transport
+        url:
+          type: string
+          title: Url
+        url_secret:
+          type: boolean
+          title: Url Secret
+        headers_present:
+          type: boolean
+          title: Headers Present
+        tools:
+          items:
+            type: string
+          type: array
+          title: Tools
+        readonly:
+          type: boolean
+          title: Readonly
+        warning:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Warning
+      type: object
+      required:
+      - name
+      - active
+      - connected
+      - transport
+      - url
+      - url_secret
+      - headers_present
+      - tools
+      - readonly
+      title: TillithMcpServerView
+    TillithMcpTestResult:
+      properties:
+        tools:
+          items:
+            type: string
+          type: array
+          title: Tools
+      type: object
+      required:
+      - tools
+      title: TillithMcpTestResult
+    TillithMcpWrite:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        url:
+          type: string
+          maxLength: 8192
+          title: Url
+          default: ''
+        transport:
+          type: string
+          enum:
+          - streamable_http
+          - sse
+          title: Transport
+          default: streamable_http
+        headers:
+          additionalProperties:
+            type: string
+          type: object
+          title: Headers
+        clear_headers:
+          type: boolean
+          title: Clear Headers
+          default: false
+        active:
+          type: boolean
+          title: Active
+          default: true
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: TillithMcpWrite
+      description: Only remote transports and explicit editable fields are accepted.
+    TillithToolEnabled:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+      additionalProperties: false
+      type: object
+      required:
+      - enabled
+      title: TillithToolEnabled
+    TillithToolList:
+      properties:
+        tools:
+          items:
+            $ref: '#/components/schemas/TillithToolView'
+          type: array
+          title: Tools
+      type: object
+      required:
+      - tools
+      title: TillithToolList
+    TillithToolView:
+      properties:
+        name:
+          type: string
+          title: Name
+        description:
+          type: string
+          title: Description
+        active:
+          type: boolean
+          title: Active
+        readonly:
+          type: boolean
+          title: Readonly
+        origin:
+          type: string
+          enum:
+          - builtin
+          - mcp
+          - plugin
+          - unknown
+          title: Origin
+        origin_name:
+          type: string
+          title: Origin Name
+        origin_display_name:
+          type: string
+          title: Origin Display Name
+        parameters:
+          additionalProperties: true
+          type: object
+          title: Parameters
+        permission:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Permission
+      type: object
+      required:
+      - name
+      - description
+      - active
+      - readonly
+      - origin
+      - origin_name
+      - origin_display_name
+      - parameters
+      title: TillithToolView
+    TillithToolsResponse_TillithMcpServerList_:
+      properties:
+        status:
+          type: string
+          const: ok
+          title: Status
+        message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Message
+        data:
+          $ref: '#/components/schemas/TillithMcpServerList'
+      type: object
+      required:
+      - status
+      - data
+      title: TillithToolsResponse[TillithMcpServerList]
+    TillithToolsResponse_TillithMcpServerView_:
+      properties:
+        status:
+          type: string
+          const: ok
+          title: Status
+        message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Message
+        data:
+          $ref: '#/components/schemas/TillithMcpServerView'
+      type: object
+      required:
+      - status
+      - data
+      title: TillithToolsResponse[TillithMcpServerView]
+    TillithToolsResponse_TillithMcpTestResult_:
+      properties:
+        status:
+          type: string
+          const: ok
+          title: Status
+        message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Message
+        data:
+          $ref: '#/components/schemas/TillithMcpTestResult'
+      type: object
+      required:
+      - status
+      - data
+      title: TillithToolsResponse[TillithMcpTestResult]
+    TillithToolsResponse_TillithToolList_:
+      properties:
+        status:
+          type: string
+          const: ok
+          title: Status
+        message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Message
+        data:
+          $ref: '#/components/schemas/TillithToolList'
+      type: object
+      required:
+      - status
+      - data
+      title: TillithToolsResponse[TillithToolList]
+    TillithToolsResponse_dict_:
+      properties:
+        status:
+          type: string
+          const: ok
+          title: Status
+        message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Message
+        data:
+          additionalProperties: true
+          type: object
+          title: Data
+      type: object
+      required:
+      - status
+      - data
+      title: TillithToolsResponse[dict]
+    TillithPublicProviderConfig:
+      type: object
+      additionalProperties: true
+      required:
+      - secret_fields_present
+      properties:
+        secret_fields_present:
+          type: array
+          items:
+            type: string
+          description: Paths of nonempty credentials replaced with blank values. Secret strings, lists and
+            objects become empty strings, lists and objects respectively.
+    TillithProviderWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - config
+      properties:
+        config:
+          type: object
+          additionalProperties: true
+        source_id:
+          type:
+          - string
+          - 'null'
+          maxLength: 200
+          description: Existing source ID for a newly created model. Stored as provider_source_id.
+    TillithProviderEnabled:
+      type: object
+      additionalProperties: false
+      required:
+      - enabled
+      properties:
+        enabled:
+          type: boolean
+    TillithMessageVersions:
+      type: object
+      required: [user_message_id, can_select, versions]
+      properties:
+        user_message_id: {type: integer}
+        can_select: {type: boolean}
+        versions:
+          type: array
+          items:
+            type: object
+            required: [id, created_at, current, messages]
+            properties:
+              id: {type: string}
+              created_at: {type: string}
+              current: {type: boolean}
+              messages:
+                type: array
+                description: Saved visible message content objects, not internal model history.
+                items: {type: object, additionalProperties: true}
+    TillithSessionMeta:
+      type: object
+      required: [session_id, creator, pinned, starred, archived, updated_at]
+      properties:
+        session_id: {type: string}
+        creator: {type: string}
+        pinned: {type: boolean}
+        starred: {type: boolean}
+        archived: {type: boolean}
+        updated_at: {type: string, format: date-time}
+    TillithSessionMetaPatch:
+      type: object
+      additionalProperties: false
+      required: [session_id]
+      anyOf:
+        - required: [pinned]
+        - required: [starred]
+        - required: [archived]
+      properties:
+        session_id: {type: string, minLength: 1, maxLength: 100}
+        pinned: {type: boolean}
+        starred: {type: boolean}
+        archived: {type: boolean}
+    TillithSessionMetaPage:
+      type: object
+      required: [items, page, page_size, has_more]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TillithSessionMeta"
+        page: {type: integer}
+        page_size: {type: integer}
+        has_more: {type: boolean}
+    TillithSearchHit:
+      type: object
+      required: [message_id, session_id, session_title, role, text, created_at]
+      properties:
+        message_id: {type: string}
+        session_id: {type: string}
+        session_title: {type: string}
+        role: {type: string, enum: [user, assistant]}
+        text: {type: string, maxLength: 502}
+        created_at: {type: string, format: date-time}
+    TillithSearchPage:
+      type: object
+      required: [items, page, page_size, has_more]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TillithSearchHit"
+        page: {type: integer}
+        page_size: {type: integer}
+        has_more: {type: boolean}
     TillithProfile:
       type: object
       required: [app, username, core_version]
@@ -6811,6 +9828,11 @@ components:
         confirmed:
           type: boolean
           default: true
+        mode:
+          type: string
+          enum: [replace, merge]
+          default: replace
+          description: replace clears existing data first; merge keeps it and only adds what is missing.
       additionalProperties: false
 
     UpdateRequest:
@@ -6870,3 +9892,565 @@ components:
         content:
           type: string
       additionalProperties: true
+
+    TillithContextSuccessEnvelope:
+      type: object
+      required:
+      - status
+      - data
+      properties:
+        status:
+          type: string
+          const: ok
+        message:
+          type:
+          - string
+          - 'null'
+        data: {}
+      additionalProperties: false
+    TillithContextPatch:
+      properties:
+        persona_id:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Persona Id
+        worldbook_ids:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 30
+          - type: 'null'
+          title: Worldbook Ids
+        memory_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Memory Enabled
+        memory_tools_enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Memory Tools Enabled
+      additionalProperties: false
+      type: object
+      title: ContextPatch
+    TillithMemoryPatch:
+      properties:
+        type:
+          anyOf:
+          - type: string
+            maxLength: 50
+            minLength: 1
+          - type: 'null'
+          title: Type
+        text:
+          anyOf:
+          - type: string
+            maxLength: 8000
+            minLength: 1
+          - type: 'null'
+          title: Text
+        starred:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Starred
+        trashed:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Trashed
+      additionalProperties: false
+      type: object
+      title: MemoryPatch
+    TillithMemoryWrite:
+      properties:
+        persona_id:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Persona Id
+        type:
+          type: string
+          maxLength: 50
+          minLength: 1
+          title: Type
+          default: note
+        text:
+          type: string
+          maxLength: 8000
+          minLength: 1
+          title: Text
+        starred:
+          type: boolean
+          title: Starred
+          default: false
+        source_message_id:
+          anyOf:
+          - type: integer
+            minimum: 1.0
+          - type: 'null'
+          title: Source Message Id
+      additionalProperties: false
+      type: object
+      required:
+      - persona_id
+      - text
+      title: MemoryWrite
+    TillithPersonaSettingsPatch:
+      properties:
+        display_name:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Display Name
+        default_config_id:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Default Config Id
+        default_provider_id:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Default Provider Id
+      additionalProperties: false
+      type: object
+      title: PersonaSettingsPatch
+    TillithWorldbookEntry:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          title: Id
+        title:
+          type: string
+          maxLength: 200
+          title: Title
+          default: ''
+        text:
+          type: string
+          maxLength: 8000
+          minLength: 1
+          title: Text
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+        always_active:
+          type: boolean
+          title: Always Active
+          default: false
+        keywords:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Keywords
+        regex:
+          type: boolean
+          title: Regex
+          default: false
+        case_sensitive:
+          type: boolean
+          title: Case Sensitive
+          default: false
+        scan_depth:
+          type: integer
+          maximum: 20.0
+          minimum: 0.0
+          title: Scan Depth
+          default: 5
+        position:
+          type: string
+          enum:
+          - before_system
+          - after_system
+          - before_history
+          - after_history
+          title: Position
+          default: after_system
+        role:
+          type: string
+          enum:
+          - system
+          - user
+          - assistant
+          title: Role
+          default: system
+        priority:
+          type: integer
+          maximum: 1000.0
+          minimum: -1000.0
+          title: Priority
+          default: 0
+      additionalProperties: false
+      type: object
+      required:
+      - text
+      title: WorldbookEntry
+    TillithWorldbookImport:
+      properties:
+        version:
+          type: integer
+          const: 1
+          title: Version
+          default: 1
+        worldbooks:
+          items:
+            $ref: '#/components/schemas/TillithWorldbookWrite'
+          type: array
+          maxItems: 30
+          minItems: 1
+          title: Worldbooks
+      additionalProperties: false
+      type: object
+      required:
+      - worldbooks
+      title: WorldbookImport
+    TillithWorldbookWrite:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        description:
+          type: string
+          maxLength: 2000
+          title: Description
+          default: ''
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+        entries:
+          items:
+            $ref: '#/components/schemas/TillithWorldbookEntry'
+          type: array
+          maxItems: 100
+          title: Entries
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: WorldbookWrite
+    TillithContextState:
+      type: object
+      required:
+      - persona_id
+      - worldbook_ids
+      - memory_enabled
+      - memory_tools_enabled
+      properties:
+        persona_id:
+          type:
+          - string
+          - 'null'
+        worldbook_ids:
+          type: array
+          items:
+            type: string
+        memory_enabled:
+          type: boolean
+        memory_tools_enabled:
+          type: boolean
+      additionalProperties: false
+    TillithPersonaSettings:
+      type: object
+      required:
+      - persona_id
+      - display_name
+      - default_config_id
+      - default_provider_id
+      properties:
+        persona_id:
+          type: string
+        display_name:
+          type: string
+        default_config_id:
+          type:
+          - string
+          - 'null'
+        default_provider_id:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+    TillithPersonaOption:
+      type: object
+      required:
+      - id
+      - name
+      - folder_id
+      - sort_order
+      - default_config_id
+      - default_provider_id
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        folder_id:
+          type:
+          - string
+          - 'null'
+        sort_order:
+          type: integer
+        default_config_id:
+          type:
+          - string
+          - 'null'
+        default_provider_id:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+    TillithWorldbookEntryRecord:
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+          maxLength: 200
+          title: Title
+          default: ''
+        text:
+          type: string
+          maxLength: 8000
+          minLength: 1
+          title: Text
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+        always_active:
+          type: boolean
+          title: Always Active
+          default: false
+        keywords:
+          items:
+            type: string
+          type: array
+          maxItems: 20
+          title: Keywords
+        regex:
+          type: boolean
+          title: Regex
+          default: false
+        case_sensitive:
+          type: boolean
+          title: Case Sensitive
+          default: false
+        scan_depth:
+          type: integer
+          maximum: 20.0
+          minimum: 0.0
+          title: Scan Depth
+          default: 5
+        position:
+          type: string
+          enum:
+          - before_system
+          - after_system
+          - before_history
+          - after_history
+          title: Position
+          default: after_system
+        role:
+          type: string
+          enum:
+          - system
+          - user
+          - assistant
+          title: Role
+          default: system
+        priority:
+          type: integer
+          maximum: 1000.0
+          minimum: -1000.0
+          title: Priority
+          default: 0
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - title
+      - text
+      - enabled
+      - always_active
+      - keywords
+      - regex
+      - case_sensitive
+      - scan_depth
+      - position
+      - role
+      - priority
+    TillithWorldbookRecord:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+        description:
+          type: string
+          maxLength: 2000
+          title: Description
+          default: ''
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/TillithWorldbookEntryRecord'
+        id:
+          type: string
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - description
+      - enabled
+      - entries
+      - id
+    TillithMemoryRecord:
+      type: object
+      required:
+      - id
+      - persona_id
+      - type
+      - text
+      - starred
+      - trashed
+      - invalidated
+      - source_message_id
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+        persona_id:
+          type: string
+        type:
+          type: string
+        text:
+          type: string
+        starred:
+          type: boolean
+        trashed:
+          type: boolean
+        invalidated:
+          type: boolean
+        source_message_id:
+          type:
+          - integer
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    TillithWorldbookSource:
+      type: object
+      required:
+      - book_id
+      - entry_id
+      - title
+      - text
+      - position
+      - role
+      properties:
+        book_id:
+          type: string
+        entry_id:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+        position:
+          type: string
+          enum:
+          - before_system
+          - after_system
+          - before_history
+          - after_history
+          title: Position
+          default: after_system
+        role:
+          type: string
+          enum:
+          - system
+          - user
+          - assistant
+          title: Role
+          default: system
+      additionalProperties: false
+    TillithMemorySource:
+      type: object
+      required:
+      - id
+      - text
+      - type
+      - source_message_id
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        type:
+          type: string
+        source_message_id:
+          type:
+          - integer
+          - 'null'
+      additionalProperties: false
+    TillithContextSources:
+      type: object
+      required:
+      - session_id
+      - run_id
+      - checkpoint_id
+      - persona_id
+      - worldbooks
+      - memories
+      - memory_tools_enabled
+      - created_at
+      properties:
+        session_id:
+          type: string
+        run_id:
+          type: string
+        checkpoint_id:
+          type: string
+        persona_id:
+          type:
+          - string
+          - 'null'
+        worldbooks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TillithWorldbookSource'
+        memories:
+          type: array
+          items:
+            $ref: '#/components/schemas/TillithMemorySource'
+        memory_tools_enabled:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false

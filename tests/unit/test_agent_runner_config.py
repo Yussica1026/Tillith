@@ -148,8 +148,6 @@ def test_local_legacy_fields_are_fully_migrated():
             },
             "persona": {
                 "persona_id": "developer",
-                "safety_mode": False,
-                "safety_mode_strategy": "system_prompt",
             },
             "compression": {
                 "max_turns": 20,
@@ -228,8 +226,6 @@ def test_local_migration_replaces_default_root_inserted_before_version_bump():
             },
             "persona": {
                 "persona_id": "developer",
-                "safety_mode": False,
-                "safety_mode_strategy": "system_prompt",
             },
             "compression": {
                 "max_turns": 24,

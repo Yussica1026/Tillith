@@ -27,6 +27,7 @@ from astrbot.core.platform.platform_metadata import PlatformMetadata
 from astrbot.core.provider import Provider
 from astrbot.core.provider import manager as provider_manager_module
 from astrbot.core.provider.entities import LLMResponse, ProviderRequest, ProviderType
+from astrbot.core.provider.func_tool_manager import FunctionToolManager
 from astrbot.core.provider.manager import ProviderManager
 from astrbot.core.skills.skill_manager import SkillInfo
 from astrbot.core.star.context import Context
@@ -71,6 +72,7 @@ def mock_context():
     )
     ctx.persona_manager.get_persona_v3_by_id = MagicMock(return_value=None)
     tool_mgr = MagicMock()
+    tool_mgr.get_full_tool_set.side_effect = lambda selected=None: ToolSet()
     tool_mgr.get_builtin_tool.side_effect = lambda cls, **kwargs: cls(**kwargs)
     ctx.get_llm_tool_manager.return_value = tool_mgr
     ctx.subagent_orchestrator = None
@@ -361,7 +363,8 @@ async def test_proactive_agent_respects_runtime_and_safety_settings(
     else:
         assert "astrbot_execute_ipython" not in tool_names
     assert ("astrbot_execute_shell" in tool_names) == (runtime in {"local", "sandbox"})
-    assert (ama.LLM_SAFETY_MODE_SYSTEM_PROMPT in request.system_prompt) == safety_mode
+    # A saved legacy safety setting no longer adds any prompt.
+    assert "Safe Mode" not in request.system_prompt
 
 
 def test_append_system_reminders_includes_weekday(mock_event):
@@ -465,7 +468,6 @@ class TestMainAgentBuildConfig:
         assert config.sanitize_context_by_modalities is False
         assert config.kb_agentic_mode is False
         assert config.file_extract_enabled is False
-        assert config.llm_safety_mode is True
         assert config.computer_use_runtime == "none"
 
     def test_config_with_custom_values(self):
@@ -1216,7 +1218,7 @@ class TestEnsurePersonaAndSkills:
     async def test_default_system_prompt_can_be_disabled(
         self, mock_event, mock_context
     ):
-        """Test the default ChatUI persona prompt honors its request flag."""
+        """No default ChatUI persona prompt is added."""
         module = ama
         mock_context.persona_manager.resolve_selected_persona = AsyncMock(
             return_value=("_chatui_default_", None, None, True)
@@ -1230,13 +1232,13 @@ class TestEnsurePersonaAndSkills:
 
         await module._ensure_persona_and_skills(req, {}, mock_context, mock_event)
 
-        assert module.CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT not in req.system_prompt
+        assert "patient friend" not in req.system_prompt
 
     @pytest.mark.asyncio
-    async def test_webchat_implicit_default_injects_chatui_prompt(
+    async def test_webchat_implicit_default_adds_no_prompt(
         self, mock_event, mock_context
     ):
-        """WebChat implicit default uses the ChatUI prompt, not the DB persona."""
+        """WebChat without a chosen persona gets no built-in prompt."""
         module = ama
         mock_context.persona_manager.resolve_selected_persona = AsyncMock(
             return_value=("_chatui_default_", None, None, True)
@@ -1251,8 +1253,7 @@ class TestEnsurePersonaAndSkills:
 
         await module._ensure_persona_and_skills(req, {}, mock_context, mock_event)
 
-        assert module.CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT in req.system_prompt
-        assert "Persona Instructions" not in req.system_prompt
+        assert req.system_prompt == ""
 
     @pytest.mark.asyncio
     async def test_non_webchat_implicit_default_injects_db_persona(
@@ -1271,7 +1272,7 @@ class TestEnsurePersonaAndSkills:
         await module._ensure_persona_and_skills(req, {}, mock_context, mock_event)
 
         assert "EDITED DEFAULT" in req.system_prompt
-        assert module.CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT not in req.system_prompt
+        assert "patient friend" not in req.system_prompt
 
     @pytest.mark.asyncio
     async def test_explicit_default_persona_ignores_default_system_prompt_flag(
@@ -1294,13 +1295,13 @@ class TestEnsurePersonaAndSkills:
         await module._ensure_persona_and_skills(req, {}, mock_context, mock_event)
 
         assert "EDITED DEFAULT" in req.system_prompt
-        assert module.CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT not in req.system_prompt
+        assert "patient friend" not in req.system_prompt
 
     @pytest.mark.asyncio
     async def test_webchat_implicit_default_regression_with_real_persona_manager(
         self, mock_event, mock_context
     ):
-        """A seeded system default must not swallow the WebChat ChatUI prompt."""
+        """A seeded system default is not injected into an unbound WebChat."""
         from astrbot.core import persona_mgr as pm
         from astrbot.core.db.po import Persona
 
@@ -1347,8 +1348,7 @@ class TestEnsurePersonaAndSkills:
         with patch.object(pm.sp, "get_async", new=AsyncMock(return_value={})):
             await module._ensure_persona_and_skills(req, {}, mock_context, mock_event)
 
-        assert module.CHATUI_SPECIAL_DEFAULT_PERSONA_PROMPT in req.system_prompt
-        assert "EDITED DEFAULT" not in req.system_prompt
+        assert req.system_prompt == ""
 
     @pytest.mark.asyncio
     async def test_ensure_persona_none_explicit(self, mock_event, mock_context):
@@ -1556,23 +1556,87 @@ class TestEnsurePersonaAndSkills:
     async def test_ensure_tools_from_persona(self, mock_event, mock_context):
         """Test applying tools from persona."""
         module = ama
-        mock_tool = MagicMock()
-        mock_tool.name = "test_tool"
-        mock_tool.active = True
+        mock_tool = FunctionTool(name="test_tool", description="", parameters={})
         persona = {"name": "persona", "prompt": "Test", "tools": ["test_tool"]}
         mock_context.persona_manager.personas_v3 = [persona]
         mock_context.persona_manager.resolve_selected_persona = AsyncMock(
             return_value=("persona", persona, None, False)
         )
         tmgr = mock_context.get_llm_tool_manager.return_value
-        tmgr.get_func.return_value = mock_tool
+        tmgr.get_full_tool_set.side_effect = lambda selections: ToolSet([mock_tool])
 
         req = ProviderRequest()
         req.conversation = MagicMock(persona_id="persona")
 
         await module._ensure_persona_and_skills(req, {}, mock_context, mock_event)
 
-        assert req.func_tool is not None
+        assert req.func_tool.names() == ["test_tool"]
+
+    @pytest.mark.asyncio
+    async def test_remote_persona_selection_enforced_at_dispatch(
+        self, mock_event, mock_context
+    ):
+        import mcp
+
+        mgr = FunctionToolManager()
+        server = "team/one"
+        client = MagicMock()
+        client.call_tool_with_reconnect = AsyncMock(return_value="allowed")
+        tool = mcp.Tool(name="hello.world", inputSchema={})
+        allowed = MCPTool(tool, client, server, remote_http=True)
+        other = MCPTool(tool, MagicMock(), "other", remote_http=True)
+        local = MCPTool(tool, MagicMock(), server, remote_http=False)
+        inactive = FunctionTool(
+            name="disabled", description="", parameters={}, active=False
+        )
+        mgr.func_list = [allowed, other, local, inactive]
+        mgr._mcp_server_runtime[server] = SimpleNamespace(
+            shutdown_event=asyncio.Event()
+        )
+        mgr._check_tool_permission = AsyncMock(return_value=None)
+        mock_context.get_llm_tool_manager.return_value = mgr
+        persona = {
+            "name": "reader",
+            "prompt": "",
+            "tools": ["mcp:team/one", "disabled"],
+        }
+        mock_context.persona_manager.resolve_selected_persona = AsyncMock(
+            return_value=("reader", persona, None, False)
+        )
+        mock_context.persona_manager.get_persona_v3_by_id.return_value = persona
+        req = ProviderRequest(func_tool=ToolSet([other, inactive]))
+        req.conversation = MagicMock(persona_id="reader")
+        await ama._ensure_persona_and_skills(req, {}, mock_context, mock_event)
+        assert req.func_tool.names() == ["hello_world"]
+        guarded = req.func_tool.get_tool("hello_world")
+        context = SimpleNamespace(
+            context=SimpleNamespace(
+                context=mock_context, extra={"tool_persona_id": "reader"}
+            ),
+            tool_call_timeout=10,
+        )
+        assert await guarded.call(context) == "allowed"
+        client.call_tool_with_reconnect.assert_awaited_once()
+        for selectors in [{"mcp-tool:team%2Fone/hello_world"}, {"mcp:team/one"}]:
+            injected = ToolSet([other])
+            mgr.restrict_request_tools(injected, selectors)
+            assert injected.empty()
+            assert (
+                mgr.get_full_tool_set(selectors).get_tool("hello_world")._wrapped
+                is allowed
+            )
+        persona["tools"] = []
+        assert "no longer selected" in await guarded.call(context)
+        req.func_tool = ToolSet([allowed])
+        await ama._ensure_persona_and_skills(req, {}, mock_context, mock_event)
+        assert req.func_tool.empty()
+        persona["tools"] = None
+        allowed.active = False
+        assert "no longer available" in await guarded.call(context)
+        allowed.active = True
+        mgr._mcp_server_runtime[server].shutdown_event.set()
+        assert "no longer available" in await guarded.call(context)
+        client.call_tool_with_reconnect.assert_awaited_once()
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
@@ -1754,13 +1818,9 @@ class TestEnsurePersonaAndSkills:
             parameters={"type": "object", "properties": {}},
             description="tool b",
         )
-        tmgr = mock_context.get_llm_tool_manager.return_value
+        tmgr = FunctionToolManager()
         tmgr.func_list = [tool_a, tool_b]
-        tmgr.get_full_tool_set.return_value = ToolSet([tool_a, tool_b])
-        tmgr.get_func.side_effect = lambda name: {
-            "tool_a": tool_a,
-            "tool_b": tool_b,
-        }.get(name)
+        mock_context.get_llm_tool_manager.return_value = tmgr
 
         handoff = MagicMock()
         handoff.name = "transfer_to_planner"
@@ -2442,7 +2502,6 @@ class TestBuildMainAgent:
                 plugin_context=mock_context,
                 config=module.MainAgentBuildConfig(
                     tool_call_timeout=60,
-                    llm_safety_mode=False,
                     computer_use_runtime="none",
                     add_cron_tools=False,
                     fallback_provider_ids=["image-provider"],
@@ -2492,7 +2551,6 @@ class TestBuildMainAgent:
                 plugin_context=mock_context,
                 config=module.MainAgentBuildConfig(
                     tool_call_timeout=60,
-                    llm_safety_mode=False,
                     computer_use_runtime="none",
                     add_cron_tools=False,
                     provider_settings={
@@ -3143,84 +3201,6 @@ class TestHandleWebchat:
 
         mock_logger.exception.assert_called_once()
         mock_db.update_platform_session.assert_not_called()
-
-
-class TestApplyLlmSafetyMode:
-    """Tests for _apply_llm_safety_mode function."""
-
-    def test_apply_llm_safety_mode_system_prompt_strategy(self):
-        """Test applying safety mode with system_prompt strategy."""
-        module = ama
-        config = module.MainAgentBuildConfig(
-            tool_call_timeout=60,
-            llm_safety_mode=True,
-            safety_mode_strategy="system_prompt",
-        )
-        req = ProviderRequest(prompt="Test", system_prompt="Original prompt")
-
-        module._apply_llm_safety_mode(config, req)
-
-        assert "You are running in Safe Mode" in req.system_prompt
-        assert "Original prompt" in req.system_prompt
-
-    def test_apply_llm_safety_mode_prepends_safety_prompt(self):
-        """Test that safety prompt is prepended before original system prompt."""
-        module = ama
-        config = module.MainAgentBuildConfig(
-            tool_call_timeout=60,
-            safety_mode_strategy="system_prompt",
-        )
-        req = ProviderRequest(prompt="Test", system_prompt="My custom prompt")
-
-        module._apply_llm_safety_mode(config, req)
-
-        assert req.system_prompt.startswith("You are running in Safe Mode")
-        assert "My custom prompt" in req.system_prompt
-
-    def test_apply_llm_safety_mode_with_none_system_prompt(self):
-        """Test applying safety mode when original system_prompt is None."""
-        module = ama
-        config = module.MainAgentBuildConfig(
-            tool_call_timeout=60,
-            safety_mode_strategy="system_prompt",
-        )
-        req = ProviderRequest(prompt="Test", system_prompt=None)
-
-        module._apply_llm_safety_mode(config, req)
-
-        assert "You are running in Safe Mode" in req.system_prompt
-
-    def test_apply_llm_safety_mode_unsupported_strategy(self):
-        """Test that unsupported strategy logs warning and does nothing."""
-        module = ama
-        config = module.MainAgentBuildConfig(
-            tool_call_timeout=60,
-            safety_mode_strategy="unsupported_strategy",
-        )
-        req = ProviderRequest(prompt="Test", system_prompt="Original")
-
-        with patch("astrbot.core.astr_main_agent.logger") as mock_logger:
-            module._apply_llm_safety_mode(config, req)
-
-        mock_logger.warning.assert_called_once()
-        assert (
-            "Unsupported llm_safety_mode strategy"
-            in mock_logger.warning.call_args[0][0]
-        )
-        assert req.system_prompt == "Original"
-
-    def test_apply_llm_safety_mode_empty_system_prompt(self):
-        """Test applying safety mode when original system_prompt is empty."""
-        module = ama
-        config = module.MainAgentBuildConfig(
-            tool_call_timeout=60,
-            safety_mode_strategy="system_prompt",
-        )
-        req = ProviderRequest(prompt="Test", system_prompt="")
-
-        module._apply_llm_safety_mode(config, req)
-
-        assert "You are running in Safe Mode" in req.system_prompt
 
 
 class TestApplySandboxTools:

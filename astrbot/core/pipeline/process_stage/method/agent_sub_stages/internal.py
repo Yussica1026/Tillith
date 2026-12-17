@@ -120,11 +120,6 @@ class InternalAgentSubStage(Stage):
             "moonshotai_api_key", ""
         )
 
-        self.llm_safety_mode = persona_config.get("safety_mode", True)
-        self.safety_mode_strategy = persona_config.get(
-            "safety_mode_strategy", "system_prompt"
-        )
-
         self.computer_use_runtime = settings.get("computer_use_runtime", "none")
         self.sandbox_cfg = settings.get("sandbox", {})
 
@@ -143,8 +138,6 @@ class InternalAgentSubStage(Stage):
             file_extract_prov=self.file_extract_prov,
             file_extract_msh_api_key=self.file_extract_msh_api_key,
             **resolve_context_compression_config(compression_config),
-            llm_safety_mode=self.llm_safety_mode,
-            safety_mode_strategy=self.safety_mode_strategy,
             computer_use_runtime=self.computer_use_runtime,
             sandbox_cfg=self.sandbox_cfg,
             add_cron_tools=self.add_cron_tools,
@@ -306,6 +299,20 @@ class InternalAgentSubStage(Stage):
 
                     if await call_event_hook(event, EventType.OnLLMRequestEvent, req):
                         return
+
+                    if req.func_tool:
+                        selections = None
+                        if pid := event.get_extra("_tool_persona_id"):
+                            persona = (
+                                plugin_context.persona_manager.get_persona_v3_by_id(pid)
+                            )
+                            selections = (
+                                persona.get("tools") if persona is not None else []
+                            )
+                        plugin_context.get_llm_tool_manager().restrict_request_tools(
+                            req.func_tool,
+                            set(selections) if selections is not None else None,
+                        )
 
                     options = build_cfg.provider_settings.get(
                         "image_compress_options", {}

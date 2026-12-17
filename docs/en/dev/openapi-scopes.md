@@ -64,6 +64,18 @@ Manage model providers and provider sources.
 | `POST` | `/api/v1/providers/{provider_id}/embedding-dimension` | — |
 | `PATCH` | `/api/v1/providers/{provider_id}/enabled` | — |
 | `POST` | `/api/v1/providers/{provider_id}/test` | — |
+| `GET` | `/api/v1/tillith/provider-sources` | — |
+| `POST` | `/api/v1/tillith/provider-sources` | — |
+| `PUT` | `/api/v1/tillith/provider-sources/by-id` | — |
+| `DELETE` | `/api/v1/tillith/provider-sources/by-id` | — |
+| `GET` | `/api/v1/tillith/provider-sources/models` | — |
+| `GET` | `/api/v1/tillith/providers` | — |
+| `POST` | `/api/v1/tillith/providers` | — |
+| `PUT` | `/api/v1/tillith/providers/by-id` | — |
+| `DELETE` | `/api/v1/tillith/providers/by-id` | — |
+| `PATCH` | `/api/v1/tillith/providers/enabled` | — |
+| `GET` | `/api/v1/tillith/providers/schema` | — |
+| `POST` | `/api/v1/tillith/providers/test` | — |
 
 ## `persona`
 
@@ -171,7 +183,41 @@ Use chat capabilities and manage ChatUI sessions and projects.
 | `POST` | `/api/v1/chat/threads/{thread_id}/messages` | — |
 | `GET` | `/api/v1/chat/ws` | `chat:admin` |
 | `GET` | `/api/v1/tillith/chat-options` | — |
+| `POST` | `/api/v1/tillith/devices` | — |
+| `DELETE` | `/api/v1/tillith/devices/{device_id}` | — |
+| `GET` | `/api/v1/tillith/life/{persona_id}/entries` | — |
+| `POST` | `/api/v1/tillith/life/{persona_id}/entries` | — |
+| `PATCH` | `/api/v1/tillith/life/{persona_id}/entries/{entry_id}` | — |
+| `DELETE` | `/api/v1/tillith/life/{persona_id}/entries/{entry_id}` | — |
+| `GET` | `/api/v1/tillith/memories` | — |
+| `POST` | `/api/v1/tillith/memories` | — |
+| `PATCH` | `/api/v1/tillith/memories/{memory_id}` | — |
+| `DELETE` | `/api/v1/tillith/memories/{memory_id}` | — |
+| `GET` | `/api/v1/tillith/persona-options` | — |
+| `GET` | `/api/v1/tillith/persona-settings/{persona_id}` | — |
+| `PATCH` | `/api/v1/tillith/persona-settings/{persona_id}` | — |
+| `GET` | `/api/v1/tillith/personas/{persona_id}/sessions` | — |
 | `GET` | `/api/v1/tillith/profile` | — |
+| `GET` | `/api/v1/tillith/schedules` | — |
+| `POST` | `/api/v1/tillith/schedules` | — |
+| `DELETE` | `/api/v1/tillith/schedules/{job_id}` | — |
+| `GET` | `/api/v1/tillith/search` | — |
+| `GET` | `/api/v1/tillith/session-meta` | — |
+| `PATCH` | `/api/v1/tillith/session-meta` | — |
+| `GET` | `/api/v1/tillith/sessions/{session_id}/context` | — |
+| `PATCH` | `/api/v1/tillith/sessions/{session_id}/context` | — |
+| `GET` | `/api/v1/tillith/sessions/{session_id}/context-sources` | — |
+| `POST` | `/api/v1/tillith/sessions/{session_id}/messages/{message_id}/branch` | — |
+| `DELETE` | `/api/v1/tillith/sessions/{session_id}/messages/{message_id}/turn` | — |
+| `POST` | `/api/v1/tillith/sessions/{session_id}/messages/{message_id}/version` | — |
+| `GET` | `/api/v1/tillith/sessions/{session_id}/messages/{message_id}/versions` | — |
+| `DELETE` | `/api/v1/tillith/sessions/{session_id}/messages/{message_id}/versions/{version_id}` | — |
+| `GET` | `/api/v1/tillith/worldbooks` | — |
+| `POST` | `/api/v1/tillith/worldbooks` | — |
+| `POST` | `/api/v1/tillith/worldbooks/import` | — |
+| `PUT` | `/api/v1/tillith/worldbooks/{book_id}` | — |
+| `DELETE` | `/api/v1/tillith/worldbooks/{book_id}` | — |
+| `GET` | `/api/v1/tillith/worldbooks/{book_id}/export` | — |
 
 ## `data`
 
@@ -301,6 +347,14 @@ Manage MCP server configuration and provider synchronization.
 | `DELETE` | `/api/v1/mcp/servers/{server_name}` | — |
 | `PATCH` | `/api/v1/mcp/servers/{server_name}/enabled` | — |
 | `POST` | `/api/v1/mcp/servers/{server_name}/test` | — |
+| `GET` | `/api/v1/tillith/mcp/servers` | — |
+| `POST` | `/api/v1/tillith/mcp/servers` | — |
+| `PUT` | `/api/v1/tillith/mcp/servers/by-name` | — |
+| `DELETE` | `/api/v1/tillith/mcp/servers/by-name` | — |
+| `PATCH` | `/api/v1/tillith/mcp/servers/enabled` | — |
+| `POST` | `/api/v1/tillith/mcp/servers/test` | — |
+| `GET` | `/api/v1/tillith/tools` | — |
+| `PATCH` | `/api/v1/tillith/tools/enabled` | — |
 
 ## `skill`
 

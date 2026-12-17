@@ -3604,21 +3604,6 @@ CONFIG_METADATA_3 = {
                         "type": "string",
                         "_special": "select_persona",
                     },
-                    "agent_runner.config.persona.safety_mode": {
-                        "description": "健康模式",
-                        "type": "bool",
-                        "hint": "引导模型输出健康、安全的内容，避免有害或敏感话题。",
-                    },
-                    "agent_runner.config.persona.safety_mode_strategy": {
-                        "description": "健康模式策略",
-                        "type": "string",
-                        "invisible": True,
-                        "options": ["system_prompt"],
-                        "hint": "选择健康模式的实现策略。",
-                        "condition": {
-                            "agent_runner.config.persona.safety_mode": True,
-                        },
-                    },
                 },
                 "condition": {
                     "agent_runner.runner_type": "local",

@@ -1,9 +1,11 @@
 """备份功能单元测试"""
 
+import asyncio
 import hashlib
 import json
 import os
 import re
+import time
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -254,6 +256,73 @@ class TestAstrBotExporter:
             assert "manifest.json" in namelist
             assert "databases/main_db.json" in namelist
             assert "config/cmd_config.json" in namelist
+
+    @pytest.mark.asyncio
+    async def test_export_all_keeps_event_loop_responsive(
+        self, mock_main_db, temp_backup_dir, temp_data_dir, tmp_path
+    ):
+        """Keep serving other tasks while slow ZIP writes run.
+
+        Args:
+            mock_main_db: Mocked main database returning no rows.
+            temp_backup_dir: Directory that receives the archive.
+            temp_data_dir: Directory holding the config file.
+            tmp_path: Temporary directory for a fake plugin folder.
+        """
+        session = AsyncMock()
+        result = MagicMock()
+        result.scalars.return_value.all.return_value = []
+        session.execute = AsyncMock(return_value=result)
+        mock_main_db.get_db.return_value = AsyncMock(
+            __aenter__=AsyncMock(return_value=session),
+            __aexit__=AsyncMock(return_value=None),
+        )
+        plugins = tmp_path / "plugins"
+        plugins.mkdir()
+        for i in range(3):
+            (plugins / f"file{i}.txt").write_text("x")
+
+        original_write = zipfile.ZipFile.write
+
+        def slow_write(self, *args, **kwargs):
+            # Stand in for compressing a large file: block the calling thread.
+            time.sleep(0.3)
+            return original_write(self, *args, **kwargs)
+
+        ticks = 0
+        stop = asyncio.Event()
+
+        async def ticker():
+            nonlocal ticks
+            while not stop.is_set():
+                ticks += 1
+                await asyncio.sleep(0.05)
+
+        exporter = AstrBotExporter(
+            main_db=mock_main_db,
+            kb_manager=None,
+            config_path=str(temp_data_dir / "cmd_config.json"),
+        )
+        with (
+            patch(
+                "astrbot.core.backup.exporter.get_backup_directories",
+                return_value={"plugins": str(plugins)},
+            ),
+            patch.object(zipfile.ZipFile, "write", slow_write),
+        ):
+            ticker_task = asyncio.create_task(ticker())
+            started = time.monotonic()
+            zip_path = await exporter.export_all(output_dir=str(temp_backup_dir))
+            elapsed = time.monotonic() - started
+            stop.set()
+            await ticker_task
+
+        with zipfile.ZipFile(zip_path) as zf:
+            names = zf.namelist()
+        assert len([n for n in names if n.startswith("directories/plugins/")]) == 3
+        # Three slow writes take about 0.9 s; a blocked loop would tick once or twice.
+        assert elapsed >= 0.9
+        assert ticks >= 10
 
 
 class TestAstrBotImporter:
@@ -1386,6 +1455,29 @@ class _StubUploadFile:
             raise UploadTooLargeError(max_bytes)
         Path(destination).write_bytes(self._data)
         return len(self._data)
+
+
+class TestBackupProgress:
+    """Backup task progress reporting tests."""
+
+    def test_running_task_reports_processing_with_progress(self):
+        """Report a running task as processing together with its progress."""
+        service = BackupService(db=MagicMock(), core_lifecycle=MagicMock())
+        service._init_task("t1", "import")
+        assert service.get_progress("t1")["status"] == "pending"
+
+        service._update_progress(
+            "t1", status="processing", stage="snapshot", message="saving snapshot"
+        )
+        data = service.get_progress("t1")
+        assert data["status"] == "processing"
+        assert data["progress"]["stage"] == "snapshot"
+        assert data["progress"]["message"] == "saving snapshot"
+
+        service._set_task_result("t1", "completed", result={"ok": True})
+        data = service.get_progress("t1")
+        assert data["status"] == "completed"
+        assert data["result"] == {"ok": True}
 
 
 class TestBackupUploadLimits:
