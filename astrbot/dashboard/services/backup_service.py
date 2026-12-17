@@ -137,6 +137,10 @@ class BackupService:
         progress = self.backup_progress[task_id]
         if status is not None:
             progress["status"] = status
+            # get_progress() reads the status from backup_tasks; keep both in
+            # step so a running task reports "processing" with its progress.
+            if task_id in self.backup_tasks:
+                self.backup_tasks[task_id]["status"] = status
         if stage is not None:
             progress["stage"] = stage
         if current is not None:

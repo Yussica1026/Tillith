@@ -1457,6 +1457,29 @@ class _StubUploadFile:
         return len(self._data)
 
 
+class TestBackupProgress:
+    """Backup task progress reporting tests."""
+
+    def test_running_task_reports_processing_with_progress(self):
+        """Report a running task as processing together with its progress."""
+        service = BackupService(db=MagicMock(), core_lifecycle=MagicMock())
+        service._init_task("t1", "import")
+        assert service.get_progress("t1")["status"] == "pending"
+
+        service._update_progress(
+            "t1", status="processing", stage="snapshot", message="saving snapshot"
+        )
+        data = service.get_progress("t1")
+        assert data["status"] == "processing"
+        assert data["progress"]["stage"] == "snapshot"
+        assert data["progress"]["message"] == "saving snapshot"
+
+        service._set_task_result("t1", "completed", result={"ok": True})
+        data = service.get_progress("t1")
+        assert data["status"] == "completed"
+        assert data["result"] == {"ok": True}
+
+
 class TestBackupUploadLimits:
     """备份上传大小限制测试"""
 
